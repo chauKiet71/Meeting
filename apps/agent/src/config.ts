@@ -14,7 +14,7 @@ const schema = z.object({
   DEEPINFRA_TTS_MODEL: z.string().default('inworld-ai/realtime-tts-1.5-mini'),
   DEEPINFRA_TTS_VOICE: z.string().optional(),
 
-  // Google TTS: dùng service account (đường dẫn file JSON) HOẶC API key
+  // Google TTS: dùng service account (đường dẫn file JSON, hoặc dán thẳng nội dung JSON) HOẶC API key
   GOOGLE_APPLICATION_CREDENTIALS: z.string().optional(),
   GOOGLE_TTS_API_KEY: z.string().optional(),
   GOOGLE_TTS_VOICE_VI: z.string().default('vi-VN-Neural2-A'),

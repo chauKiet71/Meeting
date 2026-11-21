@@ -20,20 +20,38 @@ let account: ServiceAccount | null = null;
 let cached: { token: string; expiresAt: number } | null = null;
 let pending: Promise<string> | null = null;
 
-async function loadAccount(path: string): Promise<ServiceAccount> {
+/**
+ * `credentials` là đường dẫn tới file JSON (chạy local) HOẶC chính nội dung JSON
+ * (dán thẳng vào biến môi trường, dùng trên Railway/hosting không có file).
+ */
+async function loadAccount(credentials: string): Promise<ServiceAccount> {
   if (account) return account;
-  const json = JSON.parse(await readFile(path, 'utf8')) as Partial<ServiceAccount> & { type?: string };
-  if (json.type !== 'service_account' || !json.client_email || !json.private_key) {
-    throw new Error(`File ${path} không phải service account key của Google Cloud`);
+  const inline = credentials.trimStart().startsWith('{');
+  const source = inline ? 'Nội dung GOOGLE_APPLICATION_CREDENTIALS' : `File ${credentials}`;
+
+  let json: Partial<ServiceAccount> & { type?: string };
+  try {
+    json = JSON.parse(inline ? credentials : await readFile(credentials, 'utf8')) as typeof json;
+  } catch (e) {
+    // Không đưa nội dung vào thông báo lỗi vì có chứa private key
+    throw new Error(`${source} không đọc được JSON (${e instanceof SyntaxError ? 'sai cú pháp' : String(e)})`);
   }
-  account = { client_email: json.client_email, private_key: json.private_key, token_uri: json.token_uri };
+  if (json.type !== 'service_account' || !json.client_email || !json.private_key) {
+    throw new Error(`${source} không phải service account key của Google Cloud`);
+  }
+  account = {
+    client_email: json.client_email,
+    // Một số nơi lưu biến môi trường làm ký tự xuống dòng trong private key thành chuỗi "\n"
+    private_key: json.private_key.replace(/\\n/g, '\n'),
+    token_uri: json.token_uri,
+  };
   return account;
 }
 
 const base64url = (input: string | Buffer) => Buffer.from(input).toString('base64url');
 
-async function fetchToken(path: string): Promise<string> {
-  const sa = await loadAccount(path);
+async function fetchToken(credentials: string): Promise<string> {
+  const sa = await loadAccount(credentials);
   const tokenUri = sa.token_uri ?? 'https://oauth2.googleapis.com/token';
   const now = Math.floor(Date.now() / 1000);
 
@@ -59,9 +77,9 @@ async function fetchToken(path: string): Promise<string> {
 }
 
 /** Access token còn hạn (dùng lại nếu còn trên 5 phút, gộp các lần gọi đồng thời) */
-export async function getGoogleAccessToken(credentialsPath: string): Promise<string> {
+export async function getGoogleAccessToken(credentials: string): Promise<string> {
   if (cached && cached.expiresAt - Date.now() > REFRESH_BEFORE_MS) return cached.token;
-  pending ??= fetchToken(credentialsPath).finally(() => {
+  pending ??= fetchToken(credentials).finally(() => {
     pending = null;
   });
   return pending;
