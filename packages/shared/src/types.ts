@@ -1,0 +1,138 @@
+import type { LanguageCode } from './constants';
+
+export type MemberRole = 'HOST' | 'CO_HOST' | 'MEMBER';
+export type RoomStatus = 'SCHEDULED' | 'LIVE' | 'ENDED';
+
+export interface RoomPermissions {
+  allowMic: boolean;
+  allowCamera: boolean;
+  allowScreenShare: boolean;
+  allowChat: boolean;
+}
+
+export const DEFAULT_PERMISSIONS: RoomPermissions = {
+  allowMic: true,
+  allowCamera: true,
+  allowScreenShare: true,
+  allowChat: true,
+};
+
+/** Chủ phòng và đồng chủ phòng luôn có đủ quyền */
+export const isPrivileged = (role: MemberRole | undefined): boolean =>
+  role === 'HOST' || role === 'CO_HOST';
+
+export interface UserDto {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+}
+
+export interface RoomDto {
+  id: string;
+  code: string;
+  title: string;
+  status: RoomStatus;
+  hostId: string;
+  hostName: string;
+  maxMembers: number;
+  permissions: RoomPermissions;
+  locked: boolean;
+  createdAt: string;
+}
+
+export interface JoinRoomResponse {
+  status: 'joined';
+  room: RoomDto;
+  role: MemberRole;
+  livekitUrl: string;
+  token: string;
+}
+
+/**
+ * Người chưa từng vào phòng phải chờ chủ phòng duyệt.
+ * - waiting: đang chờ
+ * - admitted: đã được duyệt, gọi lại /join để lấy token
+ * - denied: bị từ chối
+ * - ended: cuộc họp đã kết thúc khi đang chờ
+ * - none: không có yêu cầu nào (đã huỷ hoặc hết hạn)
+ */
+export type LobbyStatus = 'waiting' | 'admitted' | 'denied' | 'ended' | 'none';
+
+export interface LobbyWaitingResponse {
+  status: 'waiting';
+  room: RoomDto;
+}
+
+/** Kết quả POST /rooms/:code/join: vào thẳng (có token) hoặc phải chờ duyệt (không có token) */
+export type JoinResult = JoinRoomResponse | LobbyWaitingResponse;
+
+export interface LobbyStatusDto {
+  status: LobbyStatus;
+}
+
+/** Một người đang chờ trong phòng chờ (chỉ chủ phòng / đồng chủ phòng xem được) */
+export interface LobbyRequestDto {
+  userId: string;
+  displayName: string;
+  requestedAt: string;
+}
+
+export interface ChatMessageDto {
+  id: string;
+  roomCode: string;
+  userId: string;
+  displayName: string;
+  content: string;
+  createdAt: string;
+}
+
+/** JSON lưu trong metadata của phòng LiveKit, mọi client đều đọc được */
+/** Cấu hình AI phiên dịch đang chạy trong phòng (null = đang tắt) */
+export interface TranslationConfig {
+  sessionId: string;
+  languageA: LanguageCode;
+  languageB: LanguageCode;
+  /** AI đọc to bản dịch. Tắt thì chỉ hiện phụ đề */
+  voice: boolean;
+}
+
+export interface RoomMetadata {
+  permissions: RoomPermissions;
+  locked: boolean;
+  translation: TranslationConfig | null;
+}
+
+/**
+ * Một câu đã dịch, agent phát qua data channel topic TRANSLATION_TOPIC.
+ * Cùng một `id` được gửi nhiều lần: lần đầu chỉ có câu gốc, sau đó bản dịch hiện dần,
+ * lần cuối có `final: true`. Client thay bản cũ bằng bản mới theo `id`.
+ */
+export interface TranslationLine {
+  id: string;
+  /** false: đang dịch (translatedText có thể rỗng hoặc chưa đủ) */
+  final: boolean;
+  speakerId: string;
+  speakerName: string;
+  sourceLang: LanguageCode;
+  targetLang: LanguageCode;
+  sourceText: string;
+  translatedText: string;
+  createdAt: string;
+}
+
+/**
+ * Attribute của participant LiveKit. Chỉ server ghi (client không có quyền tự sửa),
+ * nên thành viên không thể tự cấp quyền nói cho mình.
+ */
+export const PARTICIPANT_ATTR = {
+  /** Thời điểm giơ tay (ms, dạng chuỗi). Rỗng = không giơ tay */
+  hand: 'hand',
+  /** "1" = được chủ phòng cho phát biểu */
+  speaker: 'speaker',
+} as const;
+
+/** JSON lưu trong metadata của từng participant LiveKit */
+export interface ParticipantMetadata {
+  role: MemberRole;
+}

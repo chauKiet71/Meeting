@@ -1,0 +1,42 @@
+/*
+ * Design tokens dùng chung – Tailwind v4.
+ * Web: @import "@gg-meet/design-tokens/theme.css" trong globals.css
+ * Mobile (sau này): NativeWind đọc cùng bộ giá trị.
+ */
+@theme {
+  /* Nền mực xanh – không gian họp */
+  --color-ink: #0e2a2f;
+  --color-ink-2: #143840;
+  --color-ink-3: #1e4a52;
+  --color-line: #2a5a62;
+
+  /* Nền giấy – trang đăng nhập, trang chủ */
+  --color-paper: #edf3f0;
+  --color-paper-2: #dce7e3;
+  --color-mist: #93ada8;
+  --color-muted-ink: #4a6a68;
+
+  /* Mỗi ngôn ngữ một màu – màu mang thông tin */
+  --color-lang-vi: #f2b544;
+  --color-lang-zh: #ff7a6b;
+  --color-lang-en: #8ab4ff;
+  --color-lang-ja: #c9b8f0;
+
+  --color-danger: #e5484d;
+  --color-ok: #4cc38a;
+
+  /* Font do next/font nạp vào biến --font-be-vietnam, --font-noto-sc */
+  --font-sans: var(--font-be-vietnam), var(--font-noto-sc), system-ui, sans-serif;
+  --font-zh: var(--font-noto-sc), var(--font-be-vietnam), sans-serif;
+
+  --radius-tile: 14px;
+  --radius-panel: 22px;
+
+  /* Sóng âm khi AI đang đọc bản dịch */
+  --animate-wave: wave 1s ease-in-out infinite;
+  @keyframes wave {
+    50% {
+      height: 100%;
+    }
+  }
+}

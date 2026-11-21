@@ -1,0 +1,61 @@
+@import 'tailwindcss';
+@import '@gg-meet/design-tokens/theme.css';
+
+/* Tailwind quét class trong package component dùng chung */
+@source '../../../../packages/ui-web/src';
+
+@layer base {
+  html,
+  body {
+    height: 100%;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-lang-vi);
+    outline-offset: 2px;
+  }
+}
+
+/*
+ * Thanh cuộn mảnh, bo tròn, nền trong suốt – hợp cả nền mực lẫn nền giấy.
+ * Chrome/Edge/Safari dùng ::-webkit-scrollbar (không đặt scrollbar-color ở đây,
+ * vì Chrome 121+ sẽ bỏ qua ::-webkit-scrollbar nếu có). Firefox dùng chuẩn.
+ */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  background-color: color-mix(in srgb, var(--color-mist) 35%, transparent);
+  border-radius: 999px;
+  border: 2px solid transparent;
+  background-clip: padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background-color: color-mix(in srgb, var(--color-mist) 60%, transparent);
+}
+::-webkit-scrollbar-thumb:active {
+  background-color: var(--color-ok);
+}
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--color-mist) 45%, transparent) transparent;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}

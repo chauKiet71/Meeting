@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.next/
+.turbo/
+out/
+coverage/
+*.tsbuildinfo
+
+# Prisma client sinh tự động
+apps/api/src/generated/
+
+# Biến môi trường – KHÔNG commit
+.env
+.env.*
+!.env.example
+
+.DS_Store
+Thumbs.db
+*.log

@@ -1,0 +1,148 @@
+// Schema database – Neon Postgres
+// Đổi schema xong chạy: pnpm db:migrate  (tạo migration + tạo bảng/cột trên Neon)
+// Khi deploy: start:prod tự chạy "prisma migrate deploy"
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "cjs"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  passwordHash String
+  displayName  String
+  avatarUrl    String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  hostedRooms Room[]        @relation("RoomHost")
+  memberships RoomMember[]
+  messages    ChatMessage[]
+}
+
+model Room {
+  id         String     @id @default(cuid())
+  code       String     @unique // abc-defg-hij
+  title      String
+  hostId     String
+  host       User       @relation("RoomHost", fields: [hostId], references: [id])
+  status     RoomStatus @default(SCHEDULED)
+  maxMembers Int        @default(1000)
+
+  // Quyền toàn phòng do chủ phòng điều khiển
+  allowMic         Boolean @default(true)
+  allowCamera      Boolean @default(true)
+  allowScreenShare Boolean @default(true)
+  allowChat        Boolean @default(true)
+  // Khóa phòng: người chưa từng vào phòng không vào được nữa
+  locked           Boolean @default(false)
+
+  startedAt DateTime?
+  endedAt   DateTime?
+  createdAt DateTime  @default(now())
+
+  members      RoomMember[]
+  messages     ChatMessage[]
+  translations TranslationSession[]
+
+  @@index([hostId, createdAt])
+}
+
+model RoomMember {
+  id       String     @id @default(cuid())
+  roomId   String
+  userId   String
+  role     MemberRole @default(MEMBER)
+  // Chủ phòng "cho phát biểu": được bật mic kể cả khi phòng đang khóa mic
+  canSpeak Boolean    @default(false)
+  joinedAt DateTime   @default(now())
+  leftAt   DateTime?
+  // Bị mời ra khỏi phòng thì không vào lại được
+  removedAt DateTime?
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@unique([roomId, userId])
+  @@index([userId])
+}
+
+model ChatMessage {
+  id        String   @id @default(cuid())
+  roomId    String
+  userId    String
+  content   String
+  createdAt DateTime @default(now())
+
+  room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([roomId, createdAt])
+}
+
+// ---------- AI phiên dịch (giai đoạn 3) ----------
+
+model TranslationSession {
+  id           String       @id @default(cuid())
+  roomId       String
+  languageA    String // "zh"
+  languageB    String // "vi"
+  enabled      Boolean      @default(true)
+  voiceEnabled Boolean      @default(true) // AI đọc to bản dịch
+  voiceA       String?
+  voiceB       String?
+  playbackMode PlaybackMode @default(ROOM)
+  overlapMode  OverlapMode  @default(QUEUE)
+  subtitles    Boolean      @default(true)
+  startedAt    DateTime     @default(now())
+  endedAt      DateTime?
+
+  room        Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  transcripts Transcript[]
+
+  @@index([roomId])
+}
+
+model Transcript {
+  id             String   @id @default(cuid())
+  sessionId      String
+  speakerId      String
+  sourceLang     String
+  targetLang     String
+  sourceText     String
+  translatedText String
+  latencyMs      Int?
+  createdAt      DateTime @default(now())
+
+  session TranslationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+
+  @@index([sessionId, createdAt])
+}
+
+enum RoomStatus {
+  SCHEDULED
+  LIVE
+  ENDED
+}
+
+enum MemberRole {
+  HOST
+  CO_HOST
+  MEMBER
+}
+
+enum PlaybackMode {
+  ROOM
+  PER_LANGUAGE
+}
+
+enum OverlapMode {
+  QUEUE
+  INTERRUPT
+}

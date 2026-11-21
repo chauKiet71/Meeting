@@ -1,0 +1,33 @@
+{
+  "name": "@gg-meet/web",
+  "version": "0.0.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev --port 3000",
+    "build": "next build",
+    "start": "next start --port 3000",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@gg-meet/api-client": "workspace:*",
+    "@gg-meet/design-tokens": "workspace:*",
+    "@gg-meet/meeting-core": "workspace:*",
+    "@gg-meet/shared": "workspace:*",
+    "@gg-meet/ui-web": "workspace:*",
+    "@livekit/components-react": "^2.9.26",
+    "livekit-client": "^2.25.0",
+    "lucide-react": "^1.77.0",
+    "next": "^16.4.6",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@gg-meet/config": "workspace:*",
+    "@tailwindcss/postcss": "^4.3.5",
+    "@types/node": "^24.0.0",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "tailwindcss": "^4.3.5",
+    "typescript": "5.9.3"
+  }
+}

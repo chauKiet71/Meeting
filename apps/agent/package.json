@@ -1,0 +1,31 @@
+{
+  "name": "@gg-meet/agent",
+  "version": "0.0.0",
+  "private": true,
+  "description": "AI phiên dịch: nghe người nói, nhận diện ngôn ngữ, dịch và đọc bản dịch vào phòng họp",
+  "type": "module",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "dev": "tsc -p tsconfig.json && node --env-file-if-exists=.env dist/main.js dev",
+    "start": "node --env-file-if-exists=.env dist/main.js start",
+    "download-files": "node dist/main.js download-files",
+    "simulate": "node --env-file-if-exists=.env dist/tools/simulate-speaker.js",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "bench:stt": "node --env-file-if-exists=.env dist/tools/bench-stt.js"
+  },
+  "dependencies": {
+    "@gg-meet/shared": "workspace:*",
+    "@livekit/agents": "^1.10.1",
+    "@livekit/agents-plugin-silero": "^1.10.1",
+    "@livekit/rtc-node": "^1.2.3",
+    "livekit-server-sdk": "^2.20.1",
+    "undici": "^7.30.2",
+    "wasm-media-encoders": "^0.7.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@gg-meet/config": "workspace:*",
+    "@types/node": "^24.0.0",
+    "typescript": "5.9.3"
+  }
+}

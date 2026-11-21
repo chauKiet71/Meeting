@@ -1,0 +1,22 @@
+{
+  "name": "gg-meet",
+  "private": true,
+  "packageManager": "pnpm@10.34.9",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "typecheck": "turbo run typecheck",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "db:migrate": "pnpm --filter @gg-meet/api db:migrate && pnpm --filter @gg-meet/api db:generate",
+    "db:deploy": "pnpm --filter @gg-meet/api db:deploy",
+    "db:studio": "pnpm --filter @gg-meet/api db:studio"
+  },
+  "devDependencies": {
+    "turbo": "^2.11.13",
+    "typescript": "5.9.3"
+  }
+}

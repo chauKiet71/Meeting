@@ -1,0 +1,19 @@
+# Hạ tầng cho môi trường phát triển (local)
+# Chạy: pnpm infra:up
+services:
+  livekit:
+    image: livekit/livekit-server:latest
+    # --dev: dùng khóa API công khai devkey / secret, CHỈ dùng trên máy local
+    command: --dev --bind 0.0.0.0 --node-ip 127.0.0.1
+    ports:
+      - "7880:7880" # HTTP + WebSocket signaling
+      - "7881:7881" # WebRTC qua TCP
+      - "7882:7882/udp" # WebRTC qua UDP
+    restart: unless-stopped
+
+  redis:
+    # Dùng từ giai đoạn 2 (trạng thái phòng, rate limit, pub/sub)
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    restart: unless-stopped
