@@ -1,6 +1,6 @@
 'use client';
 
-import { isPrivileged } from '@gg-meet/shared';
+import { isPrivileged, LANGUAGES } from '@gg-meet/shared';
 import { useChat, useMyRole, useRoomPermissions } from '@gg-meet/meeting-core';
 import { ChatMessage } from '@gg-meet/ui-web';
 import { SendHorizontal } from 'lucide-react';
@@ -36,7 +36,21 @@ export function ChatPanel({ code }: { code: string }) {
       <div ref={listRef} className="flex-1 overflow-y-auto px-4 py-3.5">
         {messages.length === 0 && <p className="text-sm text-mist">Chưa có tin nhắn. Gửi lời chào tới mọi người.</p>}
         {messages.map((m) => (
-          <ChatMessage key={m.id} authorId={m.userId} authorName={m.displayName} time={formatTime(m.createdAt)} content={m.content} />
+          <ChatMessage
+            key={m.id}
+            authorId={m.userId}
+            authorName={m.displayName}
+            time={formatTime(m.createdAt)}
+            content={m.content}
+            translating={m.translating}
+            translation={
+              m.translation && {
+                lang: m.translation.targetLang,
+                label: LANGUAGES[m.translation.targetLang].short,
+                text: m.translation.text,
+              }
+            }
+          />
         ))}
       </div>
       {error && <p className="px-4 pb-1 text-[13px] text-danger">{error}</p>}

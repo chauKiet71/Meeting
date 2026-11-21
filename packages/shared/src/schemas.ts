@@ -73,6 +73,17 @@ export type UpdateTranslationInput = z.input<typeof updateTranslationSchema>;
 /** Dữ liệu sau khi server validate (đã điền mặc định) */
 export type UpdateTranslationData = z.output<typeof updateTranslationSchema>;
 
+/** Bật / tắt dịch tin nhắn chat (độc lập với AI phiên dịch giọng nói) */
+export const updateChatTranslationSchema = z
+  .object({
+    enabled: z.boolean(),
+    languageA: languageCode.default('zh'),
+    languageB: languageCode.default('vi'),
+  })
+  .refine((v) => v.languageA !== v.languageB, { message: 'Hai ngôn ngữ phải khác nhau' });
+export type UpdateChatTranslationInput = z.input<typeof updateChatTranslationSchema>;
+export type UpdateChatTranslationData = z.output<typeof updateChatTranslationSchema>;
+
 /** Agent gửi lên để lưu biên bản */
 export const createTranscriptSchema = z.object({
   sessionId: z.string().min(1).max(64),

@@ -11,6 +11,8 @@ import type {
   RoomPermissions,
   SendMessageInput,
   TranslationConfig,
+  ChatTranslationConfig,
+  UpdateChatTranslationInput,
   UpdatePermissionsInput,
   UpdateTranslationInput,
   UserDto,
@@ -83,6 +85,8 @@ export function createApiClient(baseUrl: string) {
         request<{ locked: boolean }>(`${room(code)}/lock`, { method: 'PATCH', body: { locked } }),
       setTranslation: (code: string, input: UpdateTranslationInput) =>
         request<TranslationConfig | null>(`${room(code)}/translation`, { method: 'PATCH', body: input }),
+      setChatTranslation: (code: string, input: UpdateChatTranslationInput) =>
+        request<ChatTranslationConfig | null>(`${room(code)}/chat-translation`, { method: 'PATCH', body: input }),
       screenShare: (code: string, active: boolean) =>
         request<{ active: boolean }>(`${room(code)}/screen-share`, { method: 'POST', body: { active } }),
       raiseHand: (code: string, raised: boolean) =>

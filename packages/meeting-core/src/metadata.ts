@@ -6,6 +6,7 @@ import {
   type RoomMetadata,
   type RoomPermissions,
   type TranslationConfig,
+  type ChatTranslationConfig,
 } from '@gg-meet/shared';
 
 function safeParse<T>(json: string | undefined): Partial<T> {
@@ -30,6 +31,11 @@ export function parseRoomLocked(metadata: string | undefined): boolean {
 /** Cấu hình AI phiên dịch đang chạy, null nếu đang tắt */
 export function parseTranslation(metadata: string | undefined): TranslationConfig | null {
   return safeParse<RoomMetadata>(metadata).translation ?? null;
+}
+
+/** Cấu hình dịch tin nhắn chat, null nếu đang tắt */
+export function parseChatTranslation(metadata: string | undefined): ChatTranslationConfig | null {
+  return safeParse<RoomMetadata>(metadata).chatTranslation ?? null;
 }
 
 type Attributes = Readonly<Record<string, string>> | undefined;

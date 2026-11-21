@@ -1,16 +1,17 @@
 import { AUTH_COOKIE } from '@gg-meet/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 
-const PUBLIC_PATHS = ['/login', '/register'];
+const AUTH_PATHS = ['/login', '/register'];
 
 /**
- * Chặn sớm: chưa đăng nhập thì chuyển tới /login.
+ * Chặn sớm: chưa đăng nhập thì chuyển tới /login (trừ trang chủ, khách vẫn xem được).
  * Đây chỉ kiểm tra cookie có tồn tại – api mới là nơi xác thực thật.
  */
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const loggedIn = request.cookies.has(AUTH_COOKIE);
-  const isPublic = PUBLIC_PATHS.some((p) => pathname.startsWith(p));
+  const isAuthPage = AUTH_PATHS.some((p) => pathname.startsWith(p));
+  const isPublic = isAuthPage || pathname === '/';
 
   if (!loggedIn && !isPublic) {
     const url = request.nextUrl.clone();
@@ -18,7 +19,7 @@ export function proxy(request: NextRequest) {
     url.search = pathname === '/' ? '' : `?next=${encodeURIComponent(pathname)}`;
     return NextResponse.redirect(url);
   }
-  if (loggedIn && isPublic) {
+  if (loggedIn && isAuthPage) {
     return NextResponse.redirect(new URL('/', request.url));
   }
   return NextResponse.next();

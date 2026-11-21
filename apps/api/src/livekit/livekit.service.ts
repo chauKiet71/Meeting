@@ -1,12 +1,14 @@
 import { Injectable, Logger } from '@nestjs/common';
 import {
   CHAT_TOPIC,
+  CHAT_TRANSLATION_TOPIC,
   INTERPRETER_AGENT_NAME,
   isPrivileged,
   LOBBY_TOPIC,
   MAX_MEETING_MEMBERS,
   PARTICIPANT_ATTR,
   type ChatMessageDto,
+  type ChatTranslationEvent,
   type MemberRole,
   type ParticipantMetadata,
   type RoomMetadata,
@@ -328,6 +330,17 @@ export class LivekitService {
       });
     } catch (e) {
       this.logger.warn(`Không phát được tin nhắn tới phòng ${roomName}: ${String(e)}`);
+    }
+  }
+
+  /** Phát bản dịch của một tin nhắn chat tới cả phòng */
+  async broadcastChatTranslation(roomName: string, event: ChatTranslationEvent): Promise<void> {
+    try {
+      await this.rooms.sendData(roomName, encoder.encode(JSON.stringify(event)), DataPacket_Kind.RELIABLE, {
+        topic: CHAT_TRANSLATION_TOPIC,
+      });
+    } catch (e) {
+      this.logger.warn(`Không phát được bản dịch chat tới phòng ${roomName}: ${String(e)}`);
     }
   }
 }

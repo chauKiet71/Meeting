@@ -42,6 +42,17 @@ export class AppConfig {
     const key = this.config.get<string>('INTERNAL_API_KEY');
     return key && key.length >= 24 ? key : undefined;
   }
+  /** DeepInfra LLM để dịch tin nhắn chat. Không đặt khóa thì tính năng dịch chat bị tắt */
+  get deepinfra(): { apiKey: string; baseUrl: string; model: string; reasoning: string } | undefined {
+    const apiKey = this.config.get<string>('DEEPINFRA_API_KEY');
+    if (!apiKey) return undefined;
+    return {
+      apiKey,
+      baseUrl: this.config.get<string>('DEEPINFRA_BASE_URL') || 'https://api.deepinfra.com/v1/openai',
+      model: this.config.get<string>('DEEPINFRA_LLM_MODEL') || 'deepseek-ai/DeepSeek-V4-Flash',
+      reasoning: this.config.get<string>('DEEPINFRA_LLM_REASONING') ?? 'none',
+    };
+  }
   get livekit() {
     return {
       url: this.config.getOrThrow<string>('LIVEKIT_URL'),

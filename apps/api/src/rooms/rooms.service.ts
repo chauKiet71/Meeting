@@ -14,9 +14,12 @@ import {
   type TranslationConfig,
   type UpdatePermissionsInput,
   type UpdateTranslationData,
+  type ChatTranslationConfig,
+  type UpdateChatTranslationData,
 } from '@gg-meet/shared';
 import { randomInt } from 'node:crypto';
 import { Prisma, type Room, type RoomMember, type TranslationSession, type User } from '../generated/prisma/client';
+import { AppConfig } from '../config';
 import { LivekitService } from '../livekit/livekit.service';
 import { LobbyService } from './lobby.service';
 import { PrismaService } from '../prisma/prisma.service';
@@ -42,6 +45,9 @@ const toTranslationConfig = (s: TranslationSession | null): TranslationConfig | 
       }
     : null;
 
+const chatTranslationOf = (r: Room): ChatTranslationConfig | null =>
+  r.chatTranslation ? { languageA: r.chatLanguageA as LanguageCode, languageB: r.chatLanguageB as LanguageCode } : null;
+
 const toRoomDto = (r: Room & { host: User }): RoomDto => ({
   id: r.id,
   code: r.code,
@@ -61,6 +67,7 @@ export class RoomsService {
     private readonly prisma: PrismaService,
     private readonly livekit: LivekitService,
     private readonly lobby: LobbyService,
+    private readonly config: AppConfig,
   ) {}
 
   async create(userId: string, input: CreateRoomInput): Promise<RoomDto> {
@@ -279,6 +286,23 @@ export class RoomsService {
     return toTranslationConfig(session);
   }
 
+  /** Bật / tắt / đổi cặp ngôn ngữ dịch tin nhắn chat */
+  async setChatTranslation(code: string, userId: string, input: UpdateChatTranslationData): Promise<ChatTranslationConfig | null> {
+    const room = await this.findByCode(code);
+    await this.assertPrivileged(room.id, userId);
+    if (input.enabled && !this.config.deepinfra) {
+      throw new BadRequestException('Máy chủ chưa cấu hình DEEPINFRA_API_KEY nên chưa dịch chat được');
+    }
+    const updated = await this.prisma.room.update({
+      where: { id: room.id },
+      data: input.enabled
+        ? { chatTranslation: true, chatLanguageA: input.languageA, chatLanguageB: input.languageB }
+        : { chatTranslation: false },
+    });
+    await this.livekit.updateRoomMetadata(room.code, await this.metadataOf(updated));
+    return chatTranslationOf(updated);
+  }
+
   /** Agent lưu một câu đã dịch vào biên bản */
   async saveTranscript(input: CreateTranscriptInput): Promise<{ id: string }> {
     const session = await this.prisma.translationSession.findUnique({ where: { id: input.sessionId } });
@@ -292,7 +316,12 @@ export class RoomsService {
       where: { roomId: room.id, endedAt: null, enabled: true },
       orderBy: { startedAt: 'desc' },
     });
-    return { permissions: permissionsOf(room), locked: room.locked, translation: toTranslationConfig(session) };
+    return {
+      permissions: permissionsOf(room),
+      locked: room.locked,
+      translation: toTranslationConfig(session),
+      chatTranslation: chatTranslationOf(room),
+    };
   }
 
   async muteAll(code: string, userId: string): Promise<{ muted: number }> {

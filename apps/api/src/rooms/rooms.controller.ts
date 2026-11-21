@@ -11,6 +11,8 @@ import {
   setRoleSchema,
   updatePermissionsSchema,
   updateTranslationSchema,
+  updateChatTranslationSchema,
+  type UpdateChatTranslationData,
   userIdSchema,
   type UpdateTranslationData,
   type AllowSpeakInput,
@@ -138,6 +140,15 @@ export class RoomsController {
     @Body(new ZodValidationPipe(updateTranslationSchema)) body: UpdateTranslationData,
   ) {
     return this.rooms.setTranslation(code, user.id, body);
+  }
+
+  @Patch(':code/chat-translation')
+  setChatTranslation(
+    @RoomCode() code: string,
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(updateChatTranslationSchema)) body: UpdateChatTranslationData,
+  ) {
+    return this.rooms.setChatTranslation(code, user.id, body);
   }
 
   @Post(':code/hand')

@@ -42,6 +42,10 @@ model Room {
   allowChat        Boolean @default(true)
   // Khóa phòng: người chưa từng vào phòng không vào được nữa
   locked           Boolean @default(false)
+  // Dịch tin nhắn chat giữa hai ngôn ngữ (độc lập với AI phiên dịch giọng nói)
+  chatTranslation  Boolean @default(false)
+  chatLanguageA    String  @default("zh")
+  chatLanguageB    String  @default("vi")
 
   startedAt DateTime?
   endedAt   DateTime?
@@ -55,14 +59,14 @@ model Room {
 }
 
 model RoomMember {
-  id       String     @id @default(cuid())
-  roomId   String
-  userId   String
-  role     MemberRole @default(MEMBER)
+  id        String     @id @default(cuid())
+  roomId    String
+  userId    String
+  role      MemberRole @default(MEMBER)
   // Chủ phòng "cho phát biểu": được bật mic kể cả khi phòng đang khóa mic
-  canSpeak Boolean    @default(false)
-  joinedAt DateTime   @default(now())
-  leftAt   DateTime?
+  canSpeak  Boolean    @default(false)
+  joinedAt  DateTime   @default(now())
+  leftAt    DateTime?
   // Bị mời ra khỏi phòng thì không vào lại được
   removedAt DateTime?
 
@@ -74,11 +78,15 @@ model RoomMember {
 }
 
 model ChatMessage {
-  id        String   @id @default(cuid())
-  roomId    String
-  userId    String
-  content   String
-  createdAt DateTime @default(now())
+  id             String   @id @default(cuid())
+  roomId         String
+  userId         String
+  content        String
+  createdAt      DateTime @default(now())
+  // Bản dịch (khi phòng bật dịch chat)
+  sourceLang     String?
+  targetLang     String?
+  translatedText String?
 
   room Room @relation(fields: [roomId], references: [id], onDelete: Cascade)
   user User @relation(fields: [userId], references: [id])

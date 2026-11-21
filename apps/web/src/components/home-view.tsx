@@ -27,6 +27,8 @@ function sortRooms(rooms: RoomDto[]) {
 export function HomeView() {
   const router = useRouter();
   const [me, setMe] = useState<UserDto | null>(null);
+  /** Khách chưa đăng nhập vẫn xem được trang chủ; các thao tác sẽ dẫn tới /login */
+  const [guest, setGuest] = useState(false);
   const [rooms, setRooms] = useState<RoomDto[] | null>(null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
@@ -40,13 +42,18 @@ export function HomeView() {
         setRooms(list);
       })
       .catch((e: unknown) => {
-        if (isUnauthorized(e)) void goToLogin();
-        else setRooms([]);
+        if (isUnauthorized(e)) {
+          // Xoá cookie cũ (nếu hết hạn) để /login không bị chuyển ngược về trang chủ
+          void api.auth.logout().catch(() => undefined);
+          setGuest(true);
+        } else setRooms([]);
       });
   }, []);
 
   async function onCreate(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    // Chưa đăng nhập: chuyển tới trang đăng nhập, xong quay lại trang chủ để tạo
+    if (guest) return goToLogin('/');
     const parsed = createRoomSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
     if (!parsed.success) return setCreateError(parsed.error.issues[0]?.message ?? 'Nhập tên cuộc họp');
     setCreateError(null);
@@ -55,6 +62,8 @@ export function HomeView() {
       const room = await api.rooms.create(parsed.data);
       router.push(`/r/${room.code}`);
     } catch (err) {
+      // Bấm trước khi trang kịp biết là khách, hoặc phiên vừa hết hạn
+      if (isUnauthorized(err)) return goToLogin('/');
       setCreateError(errorMessage(err));
       setCreating(false);
     }
@@ -67,6 +76,8 @@ export function HomeView() {
     const parsed = roomCodeSchema.safeParse(raw.split('/').pop() ?? '');
     if (!parsed.success) return setJoinError(parsed.error.issues[0]?.message ?? 'Mã không hợp lệ');
     setJoinError(null);
+    // Chưa đăng nhập: đăng nhập xong vào thẳng phòng này
+    if (guest) return goToLogin(`/r/${parsed.data}`);
     router.push(`/r/${parsed.data}`);
   }
 
@@ -78,7 +89,7 @@ export function HomeView() {
 
   async function logout() {
     await api.auth.logout().catch(() => undefined);
-    window.location.assign('/login');
+    window.location.assign('/');
   }
 
   return (
@@ -92,6 +103,16 @@ export function HomeView() {
             <Button variant="outline" size="sm" onClick={logout}>
               Đăng xuất
             </Button>
+          </div>
+        )}
+        {guest && (
+          <div className="flex items-center gap-2 text-sm font-semibold">
+            <Link href="/login" className="rounded-lg px-3.5 py-2 hover:bg-paper-2">
+              Đăng nhập
+            </Link>
+            <Link href="/register" className="rounded-lg bg-ink px-3.5 py-2 text-paper hover:bg-ink-3">
+              Tạo tài khoản
+            </Link>
           </div>
         )}
       </header>
@@ -139,7 +160,15 @@ export function HomeView() {
           <h2 id="recent" className="mb-3 text-[15px] font-bold">
             Cuộc họp gần đây
           </h2>
-          {rooms === null && <p className="text-muted-ink">Đang tải…</p>}
+          {guest && (
+            <p className="border-y border-paper-2 py-6 text-muted-ink">
+              <Link href="/login" className="font-semibold text-ink underline underline-offset-[3px]">
+                Đăng nhập
+              </Link>{' '}
+              để xem các cuộc họp của bạn.
+            </p>
+          )}
+          {!guest && rooms === null && <p className="text-muted-ink">Đang tải…</p>}
           {rooms?.length === 0 && (
             <p className="border-y border-paper-2 py-6 text-muted-ink">
               Chưa có cuộc họp nào. Tạo cuộc họp mới rồi gửi link cho mọi người.

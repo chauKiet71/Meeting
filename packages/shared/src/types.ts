@@ -85,6 +85,28 @@ export interface ChatMessageDto {
   displayName: string;
   content: string;
   createdAt: string;
+  /** Bản dịch (null nếu không dịch hoặc chưa dịch xong) */
+  translation: ChatTranslation | null;
+  /** true: server đang dịch tin này, bản dịch sẽ tới qua topic CHAT_TRANSLATION_TOPIC */
+  translating?: boolean;
+}
+
+export interface ChatTranslation {
+  sourceLang: LanguageCode;
+  targetLang: LanguageCode;
+  text: string;
+}
+
+/** Gói tin topic CHAT_TRANSLATION_TOPIC. `translation` null = dịch lỗi */
+export interface ChatTranslationEvent {
+  messageId: string;
+  translation: ChatTranslation | null;
+}
+
+/** Cấu hình dịch tin nhắn chat (null = đang tắt) */
+export interface ChatTranslationConfig {
+  languageA: LanguageCode;
+  languageB: LanguageCode;
 }
 
 /** JSON lưu trong metadata của phòng LiveKit, mọi client đều đọc được */
@@ -101,6 +123,7 @@ export interface RoomMetadata {
   permissions: RoomPermissions;
   locked: boolean;
   translation: TranslationConfig | null;
+  chatTranslation: ChatTranslationConfig | null;
 }
 
 /**

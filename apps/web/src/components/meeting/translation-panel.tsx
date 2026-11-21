@@ -1,6 +1,13 @@
 'use client';
 
-import { LANGUAGE_PAIRS, LANGUAGES, type LanguageCode, type TranslationConfig, type TranslationLine } from '@gg-meet/shared';
+import {
+  LANGUAGE_PAIRS,
+  LANGUAGES,
+  type ChatTranslationConfig,
+  type LanguageCode,
+  type TranslationConfig,
+  type TranslationLine,
+} from '@gg-meet/shared';
 import { useInterpreterVolume } from '@gg-meet/meeting-core';
 import { cn, hasCjk, LangChip, Switch } from '@gg-meet/ui-web';
 import type { RemoteParticipant } from 'livekit-client';
@@ -17,6 +24,7 @@ interface Props {
   code: string;
   privileged: boolean;
   config: TranslationConfig | null;
+  chatConfig: ChatTranslationConfig | null;
   interpreter: RemoteParticipant | undefined;
   lines: TranslationLine[];
   showSource: boolean;
@@ -24,7 +32,7 @@ interface Props {
   notify: (msg: string) => void;
 }
 
-export function TranslationPanel({ code, privileged, config, interpreter, lines, showSource, onShowSourceChange, notify }: Props) {
+export function TranslationPanel({ code, privileged, config, chatConfig, interpreter, lines, showSource, onShowSourceChange, notify }: Props) {
   // Lựa chọn của chủ phòng khi phiên dịch đang tắt (để bật lên với cặp này)
   const [pair, setPair] = useState<Pair>(LANGUAGE_PAIRS[0]!);
   const [voice, setVoice] = useState(true);
@@ -35,8 +43,30 @@ export function TranslationPanel({ code, privileged, config, interpreter, lines,
     if (config) {
       setPair([config.languageA, config.languageB]);
       setVoice(config.voice);
+    } else if (chatConfig) {
+      setPair([chatConfig.languageA, chatConfig.languageB]);
     }
-  }, [config]);
+  }, [config, chatConfig]);
+
+  async function applyChat(next: { enabled: boolean; pair?: Pair }) {
+    const p = next.pair ?? pair;
+    setBusy(true);
+    try {
+      await api.rooms.setChatTranslation(code, { enabled: next.enabled, languageA: p[0], languageB: p[1] });
+      if (!chatConfig && next.enabled) notify(`Đã bật dịch tin nhắn chat ${pairLabel(p)}`);
+      else if (chatConfig && !next.enabled) notify('Đã tắt dịch tin nhắn chat');
+    } catch (e) {
+      notify(errorMessage(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  /** Đổi cặp ngôn ngữ: áp dụng cho cả AI giọng nói và dịch chat nếu đang bật */
+  async function changePair(p: Pair) {
+    await apply({ enabled, pair: p });
+    if (chatConfig) await applyChat({ enabled: true, pair: p });
+  }
 
   async function apply(next: { enabled: boolean; pair?: Pair; voice?: boolean }) {
     const p = next.pair ?? pair;
@@ -84,7 +114,7 @@ export function TranslationPanel({ code, privileged, config, interpreter, lines,
                   role="radio"
                   aria-checked={checked}
                   disabled={busy}
-                  onClick={() => !checked && apply({ enabled, pair: p })}
+                  onClick={() => !checked && void changePair(p)}
                   className={cn(
                     'flex flex-col gap-1.5 rounded-xl border-[1.5px] p-3 text-left text-[13.5px] font-semibold',
                     checked ? 'border-paper bg-ink-3' : 'border-line hover:border-mist',
@@ -107,9 +137,29 @@ export function TranslationPanel({ code, privileged, config, interpreter, lines,
             </div>
             <Switch label="Đọc to bản dịch" checked={voice} disabled={busy} onCheckedChange={(v) => apply({ enabled, voice: v })} />
           </div>
+
+          <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
+            <div className="flex-1">
+              <b className="block text-sm font-semibold">Dịch tin nhắn chat</b>
+              <small className="text-[12.5px] text-mist">Bản dịch hiện bên dưới mỗi tin nhắn, theo cặp ngôn ngữ ở trên</small>
+            </div>
+            <Switch
+              label="Dịch tin nhắn chat"
+              checked={chatConfig !== null}
+              disabled={busy}
+              onCheckedChange={(v) => applyChat({ enabled: v })}
+            />
+          </div>
         </>
       ) : (
-        !enabled && <p className="text-sm text-mist">Chủ phòng chưa bật AI phiên dịch.</p>
+        <>
+          {!enabled && <p className="text-sm text-mist">Chủ phòng chưa bật AI phiên dịch.</p>}
+          {chatConfig && (
+            <p className="mb-3 text-sm">
+              Tin nhắn chat đang được dịch <b>{pairLabel([chatConfig.languageA, chatConfig.languageB])}</b>
+            </p>
+          )}
+        </>
       )}
 
       {enabled && (

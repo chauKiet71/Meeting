@@ -10,6 +10,7 @@ import {
   useRoomLocked,
   useRoomTranslation,
   useTranslationFeed,
+  useRoomChatTranslation,
 } from '@gg-meet/meeting-core';
 import { cn, InterpreterBar, Tabs, type InterpreterLine } from '@gg-meet/ui-web';
 import { useParticipants, useRoomContext } from '@livekit/components-react';
@@ -79,6 +80,7 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
   const count = useParticipants().filter((p) => !p.isAgent).length;
   const locked = useRoomLocked();
   const translation = useRoomTranslation();
+  const chatTranslation = useRoomChatTranslation();
   const interpreter = useInterpreter();
   const interpreterSpeaking = useInterpreterSpeaking(interpreter);
   const { lines, latest } = useTranslationFeed();
@@ -165,6 +167,7 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
               code={code}
               privileged={privileged}
               config={translation}
+              chatConfig={chatTranslation}
               interpreter={interpreter}
               lines={lines}
               showSource={showSource}

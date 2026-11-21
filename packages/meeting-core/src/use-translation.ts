@@ -1,8 +1,8 @@
 import { useDataChannel, useRemoteParticipants, useRoomInfo } from '@livekit/components-react';
-import { TRANSLATION_TOPIC, type TranslationConfig, type TranslationLine } from '@gg-meet/shared';
+import { TRANSLATION_TOPIC, type ChatTranslationConfig, type TranslationConfig, type TranslationLine } from '@gg-meet/shared';
 import { ParticipantEvent, type RemoteParticipant } from 'livekit-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { parseTranslation } from './metadata';
+import { parseChatTranslation, parseTranslation } from './metadata';
 
 const MAX_LINES = 100;
 const decoder = new TextDecoder();
@@ -11,6 +11,12 @@ const decoder = new TextDecoder();
 export function useRoomTranslation(): TranslationConfig | null {
   const { metadata } = useRoomInfo();
   return useMemo(() => parseTranslation(metadata), [metadata]);
+}
+
+/** Cấu hình dịch tin nhắn chat của phòng (null = đang tắt) */
+export function useRoomChatTranslation(): ChatTranslationConfig | null {
+  const { metadata } = useRoomInfo();
+  return useMemo(() => parseChatTranslation(metadata), [metadata]);
 }
 
 /** Các câu đã dịch, nhận realtime từ agent qua data channel */
