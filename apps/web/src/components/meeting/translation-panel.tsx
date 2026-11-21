@@ -18,6 +18,10 @@ import { api, errorMessage, formatTime } from '@/lib/api';
 type Pair = readonly [LanguageCode, LanguageCode];
 
 const pairLabel = ([a, b]: Pair) => `${LANGUAGES[a].label} – ${LANGUAGES[b].label}`;
+/** Tách từ khoá: mỗi dòng hoặc mỗi dấu phẩy một từ, bỏ trùng */
+const parseKeywords = (raw: string) =>
+  [...new Set(raw.split(/[,\n，、;；]/).map((k) => k.trim().slice(0, 60)).filter(Boolean))].slice(0, 100);
+
 const DOT: Record<LanguageCode, string> = { vi: 'bg-lang-vi', zh: 'bg-lang-zh', en: 'bg-lang-en', ja: 'bg-lang-ja' };
 
 interface Props {
@@ -36,6 +40,7 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
   // Lựa chọn của chủ phòng khi phiên dịch đang tắt (để bật lên với cặp này)
   const [pair, setPair] = useState<Pair>(LANGUAGE_PAIRS[0]!);
   const [voice, setVoice] = useState(true);
+  const [keywordsText, setKeywordsText] = useState('');
   const [busy, setBusy] = useState(false);
   const { volume, setVolume } = useInterpreterVolume(interpreter);
 
@@ -43,6 +48,7 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
     if (config) {
       setPair([config.languageA, config.languageB]);
       setVoice(config.voice);
+      setKeywordsText((config.keywords ?? []).join(', '));
     } else if (chatConfig) {
       setPair([chatConfig.languageA, chatConfig.languageB]);
     }
@@ -71,13 +77,14 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
   async function apply(next: { enabled: boolean; pair?: Pair; voice?: boolean }) {
     const p = next.pair ?? pair;
     const v = next.voice ?? voice;
+    const keywords = parseKeywords(keywordsText);
     setPair(p);
     setVoice(v);
     // Đang tắt mà chỉ đổi lựa chọn thì chưa cần gọi api
     if (!next.enabled && !config) return;
     setBusy(true);
     try {
-      await api.rooms.setTranslation(code, { enabled: next.enabled, languageA: p[0], languageB: p[1], voice: v });
+      await api.rooms.setTranslation(code, { enabled: next.enabled, languageA: p[0], languageB: p[1], voice: v, keywords });
       if (!config && next.enabled) notify(`Đã bật AI phiên dịch ${pairLabel(p)}`);
       else if (config && !next.enabled) notify('Đã tắt AI phiên dịch');
       else notify('Đã cập nhật phiên dịch');
@@ -137,6 +144,39 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
             </div>
             <Switch label="Đọc to bản dịch" checked={voice} disabled={busy} onCheckedChange={(v) => apply({ enabled, voice: v })} />
           </div>
+
+          <form
+            className="mt-3 border-b border-line pb-3"
+            onSubmit={(e) => {
+              e.preventDefault();
+              void apply({ enabled });
+            }}
+          >
+            <label htmlFor="interpreter-keywords" className="block text-sm font-semibold">
+              Từ khoá của buổi họp
+            </label>
+            <small id="interpreter-keywords-hint" className="block text-[12.5px] text-mist">
+              Mã sản phẩm, tên người, tên công ty… cách nhau bằng dấu phẩy. AI sẽ nghe đúng và giữ nguyên khi dịch.
+            </small>
+            <textarea
+              id="interpreter-keywords"
+              aria-describedby="interpreter-keywords-hint"
+              rows={2}
+              value={keywordsText}
+              onChange={(e) => setKeywordsText(e.target.value)}
+              placeholder="AB-305, Homi, 张经理"
+              className="mt-2 w-full resize-y rounded-lg border border-line bg-ink-2 px-3 py-2 text-[13.5px] placeholder:text-mist focus:border-mist"
+            />
+            {enabled && (
+              <button
+                type="submit"
+                disabled={busy || parseKeywords(keywordsText).join(',') === (config?.keywords ?? []).join(',')}
+                className="mt-2 rounded-lg bg-paper px-3 py-1.5 text-[13px] font-semibold text-ink disabled:opacity-40"
+              >
+                Lưu từ khoá
+              </button>
+            )}
+          </form>
 
           <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
             <div className="flex-1">

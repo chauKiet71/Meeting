@@ -24,18 +24,32 @@ function sortRooms(rooms: RoomDto[]) {
   return [...rooms].sort((a, b) => Number(b.status === 'LIVE') - Number(a.status === 'LIVE'));
 }
 
-export function HomeView() {
+/** Trạng thái đăng nhập lấy sẵn trên server (app/page.tsx) để render đúng ngay lần đầu */
+export interface HomeInitial {
+  user: UserDto | null;
+  rooms: RoomDto[] | null;
+  /** Có cookie nhưng đã hết hạn: cần xoá để /login không chuyển ngược về trang chủ */
+  staleCookie: boolean;
+}
+
+export function HomeView({ initial }: { initial?: HomeInitial }) {
   const router = useRouter();
-  const [me, setMe] = useState<UserDto | null>(null);
+  const [me, setMe] = useState<UserDto | null>(initial?.user ?? null);
   /** Khách chưa đăng nhập vẫn xem được trang chủ; các thao tác sẽ dẫn tới /login */
-  const [guest, setGuest] = useState(false);
-  const [rooms, setRooms] = useState<RoomDto[] | null>(null);
+  const [guest, setGuest] = useState(initial ? !initial.user : false);
+  const [rooms, setRooms] = useState<RoomDto[] | null>(initial?.rooms ?? null);
   const [createError, setCreateError] = useState<string | null>(null);
   const [joinError, setJoinError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
 
   useEffect(() => {
+    if (initial) {
+      // Server đã biết trạng thái, không cần gọi lại api (tránh nháy giao diện)
+      if (initial.staleCookie) void api.auth.logout().catch(() => undefined);
+      return;
+    }
+    // Dự phòng: server không gọi được api thì trình duyệt tự tải
     Promise.all([api.auth.me(), api.rooms.list()])
       .then(([user, list]) => {
         setMe(user);
@@ -48,6 +62,7 @@ export function HomeView() {
           setGuest(true);
         } else setRooms([]);
       });
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở trang
   }, []);
 
   async function onCreate(e: FormEvent<HTMLFormElement>) {

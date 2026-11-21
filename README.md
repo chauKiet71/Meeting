@@ -84,11 +84,12 @@ Muốn thử hai người cùng lúc: mở một tài khoản ở cửa sổ th�
 Chủ phòng bật phiên dịch, chọn cặp ngôn ngữ
   → api tạo TranslationSession, ghi cấu hình vào metadata phòng, gọi agent "interpreter" vào phòng
 Agent nghe từng người (VAD Silero: im 0,6 giây = nói xong)
-  → DeepInfra Whisper: chép lời + nhận diện ngôn ngữ (chỉ nhận 2 ngôn ngữ trong cặp)
+  → Google Speech-to-Text theo luồng: gửi âm thanh liên tục ngay khi đang nói, tự nhận 1 trong 2 ngôn ngữ của cặp
+    (lỗi thì tự chuyển sang DeepInfra Whisper)
   → DeepInfra LLM: dịch sang ngôn ngữ còn lại
   → phụ đề song ngữ cho cả phòng (data channel, topic "translation")
   → đọc to: tiếng Việt bằng Google TTS, Trung/Anh/Nhật bằng DeepInfra TTS (đọc lần lượt, không chồng nhau)
-  → lưu biên bản vào bảng Transcript qua api nội bộ
+  (không lưu nội dung phiên dịch vào database)
 ```
 
 Cấu hình trong `apps/agent/.env` (mẫu: `apps/agent/.env.example`):
@@ -96,11 +97,17 @@ Cấu hình trong `apps/agent/.env` (mẫu: `apps/agent/.env.example`):
 | Biến | Ý nghĩa |
 | --- | --- |
 | `DEEPINFRA_API_KEY` | Key DeepInfra |
+| `STT_PROVIDER` | `google` (mặc định khi có service account) hoặc `whisper`. Service account cần bật **Cloud Speech-to-Text API** |
+| `GOOGLE_STT_MODEL` | Mô hình Google, mặc định `latest_long` |
+| `GOOGLE_STT_PHRASES` | Từ khoá dùng chung mọi phòng, cách nhau bằng dấu phẩy (vd. tên công ty) |
 | `DEEPINFRA_STT_MODEL`, `DEEPINFRA_LLM_MODEL`, `DEEPINFRA_TTS_MODEL`, `DEEPINFRA_TTS_VOICE` | Đổi mô hình mà không sửa code |
 | `GOOGLE_APPLICATION_CREDENTIALS` | Đường dẫn file service account JSON của Google Cloud (để **ngoài** thư mục dự án, dùng dấu `/`) |
 | `GOOGLE_TTS_API_KEY` | Hoặc dùng API key thay cho service account |
 | `GOOGLE_TTS_VOICE_VI` | Giọng tiếng Việt: `vi-VN-Neural2-A` (nữ), `vi-VN-Neural2-D` (nam), `vi-VN-Chirp3-HD-Aoede` (nữ, tự nhiên hơn), `vi-VN-Chirp3-HD-Puck` (nam) |
-| `INTERNAL_API_KEY` | Phải giống trong `apps/api/.env` để lưu biên bản |
+
+**Từ khoá của buổi họp:** chủ phòng nhập ở tab AI phiên dịch (mã sản phẩm, tên người…). Từ khoá được gửi cho Google làm gợi ý
+và cho mô hình dịch để viết đúng nguyên dạng. Đo được: bản dịch ghi đúng "AB-305" 3/3 lần (trước đó "ab5"/"ab05"), nhưng câu gốc
+tiếng Việt Google vẫn có thể chép sai mã.
 
 Thiếu key thì `pnpm dev` vẫn chạy web và api, chỉ tạm tắt AI phiên dịch.
 
@@ -108,7 +115,8 @@ Mô hình mặc định (đã đo trên DeepInfra, chọn bản nhanh mà vẫn 
 
 | Khâu | Mô hình | Ghi chú |
 | --- | --- | --- |
-| Nhận giọng nói | `openai/whisper-large-v3` | ~1–2 giây, đúng nhất khi so với `-turbo`, `Qwen3-ASR` (chép "tuần" thành "phần", đọc số thành chữ), `Nemotron-ASR-Streaming` (không nhanh hơn), `Voxtral` (tự dịch sang tiếng Anh). Nếu nhận nhầm ngôn ngữ ngoài cặp, agent tự chép lại theo 2 ngôn ngữ trong cặp và chọn bản tự tin hơn |
+| Nhận giọng nói | Google `latest_long` theo luồng | Chữ chốt ~0,15–0,8 giây sau khi người nói dừng, tự nhận Việt/Trung đúng. Đôi khi nghe sai mã sản phẩm ("AB-305" → "ab5") |
+| Nhận giọng nói (dự phòng) | `openai/whisper-large-v3` | ~1–2 giây, đúng nhất khi so với `-turbo`, `Qwen3-ASR` (chép "tuần" thành "phần", đọc số thành chữ), `Nemotron-ASR-Streaming` (không nhanh hơn), `Voxtral` (tự dịch sang tiếng Anh). Nếu nhận nhầm ngôn ngữ ngoài cặp, agent tự chép lại theo 2 ngôn ngữ trong cặp và chọn bản tự tin hơn |
 | Dịch | `deepseek-ai/DeepSeek-V4-Flash` + `reasoning_effort: none`, stream | ~0,5–0,9 giây, giữ đúng số và mã sản phẩm |
 | Giọng Trung/Anh/Nhật | `inworld-ai/realtime-tts-1.5-mini` | ~1,5 giây. `Qwen/Qwen3-TTS` đúng nhưng chậm gấp đôi; `chatterbox-multilingual` đọc sai tiếng Trung |
 | Giọng Việt | Google `vi-VN-Neural2-A` | ~1 giây |
@@ -122,17 +130,24 @@ Các cách giảm độ trễ đang dùng (đo bằng công cụ giả lập, t�
 | Tắt "suy nghĩ" của mô hình dịch | Dịch ổn định ~0,6 giây |
 | Phụ đề hiện dần: câu gốc ngay sau khi chép lời, bản dịch hiện theo từng đoạn | Người nghe thấy chữ sớm hơn ~0,5–1 giây |
 | Đọc theo luồng: bản dịch có cụm hoàn chỉnh (dấu `,` `.` `，` `。`…) là tạo giọng ngay; giọng Trung/Anh/Nhật nhận âm thanh theo luồng (mảnh đầu ~0,5 giây) và phát liền, các cụm phát nối tiếp đúng thứ tự | Tiếng AI vang lên 0,5–1,3 giây sau khi có bản dịch (trước: chờ tạo trọn file, thêm 1,1–1,5 giây) |
-| Chép lời từng đoạn ngay trong lúc nói: câu dài hơn 3 giây được cắt ở chỗ ngắt hơi (0,2 giây) và gửi Whisper luôn, nói xong chỉ còn đoạn cuối. Câu gốc hiện dần trên phụ đề khi người ta còn đang nói. Đoạn rỗng hoặc Whisper kém tự tin (dưới -0,5, dấu hiệu bịa chữ) thì chép lại cả câu | Câu dài: bản dịch có sau ~1–1,5 giây thay vì 3–5 giây |
-| Yêu cầu dự phòng: chép lời quá 1,5 giây chưa xong thì gửi thêm một yêu cầu, lấy cái về trước | Cắt các lần DeepInfra chậm đột biến (1,9–4,7 giây) |
+| (Whisper) Chép lời từng đoạn ngay trong lúc nói: câu dài hơn 3 giây được cắt ở chỗ ngắt hơi (0,2 giây) và gửi Whisper luôn, nói xong chỉ còn đoạn cuối. Câu gốc hiện dần trên phụ đề khi người ta còn đang nói. Đoạn rỗng hoặc Whisper kém tự tin (dưới -0,5, dấu hiệu bịa chữ) thì chép lại cả câu | Câu dài: bản dịch có sau ~1–1,5 giây thay vì 3–5 giây |
+| **Nhận giọng theo luồng bằng Google** (gRPC): mở luồng khi bắt đầu nói, gửi âm thanh liên tục, nói xong chỉ chờ Google chốt chữ | Nhận giọng từ 0,6–3,7 giây (Whisper) xuống 0,15–0,8 giây |
+| (Whisper) Yêu cầu dự phòng: chép lời quá 1,5 giây chưa xong thì gửi thêm một yêu cầu, lấy cái về trước | Cắt các lần DeepInfra chậm đột biến (1,9–4,7 giây) |
 | Chờ im lặng 0,5 giây (thay vì 0,6) | −0,1 giây |
 
-Kết quả (đo bằng giọng Google bản xứ): bản dịch đầy đủ sau ~1,2–2,3 giây, nghe giọng dịch sau ~1,6–3,2 giây
-(lúc đầu 4–5 giây và 3–6 giây), dao động theo tải của DeepInfra.
+Kết quả (đo bằng giọng Google bản xứ, nhận giọng bằng Google): bản dịch đầy đủ sau ~0,5–2,2 giây, nghe giọng dịch sau
+~1,1–2,6 giây (lúc đầu 4–5 giây và 3–6 giây), dao động theo tải của DeepInfra.
 
 So sánh các mô hình nhận giọng nói trên DeepInfra (tốc độ và độ đúng, giọng Việt/Trung bản xứ):
 
 ```powershell
 pnpm --filter @gg-meet/agent bench:stt
+```
+
+So sánh Google Speech theo luồng với Whisper:
+
+```powershell
+pnpm --filter @gg-meet/agent bench:google-stt
 ```
 
 Thử AI phiên dịch mà không cần mic (giả lập một người nói câu tiếng Việt rồi câu tiếng Trung, in ra phụ đề và độ trễ):
@@ -158,7 +173,10 @@ nên bảng/cột mới được tạo tự động và dữ liệu cũ không b
 - Chủ phòng đổi quyền → api cập nhật DB, gọi LiveKit `UpdateParticipant` cho từng thành viên và tắt các track
   không còn được phép. Client không thể vượt qua vì LiveKit server chặn.
 - Quyền toàn phòng được ghi vào metadata phòng LiveKit để mọi giao diện tự cập nhật.
-- Chat gửi qua api (kiểm tra quyền, lưu DB) rồi api phát cho cả phòng qua data channel.
+- Chat: tin hiện ngay ở máy người gửi; api kiểm tra quyền (1 truy vấn) rồi phát cho cả phòng qua data channel,
+  **3 giây sau** mới ghi xuống DB (gộp nhiều tin một lần). Api tắt thì ghi nốt các tin đang chờ.
+- **Chủ phòng kết thúc cuộc họp → xoá hết dữ liệu của cuộc họp**: phòng, thành viên, tin nhắn chat, cấu hình phiên dịch.
+  Mã phòng không dùng lại được.
 - Giơ tay và "được phát biểu" là attribute của participant LiveKit, chỉ api ghi được
   (`canUpdateOwnMetadata: false`), nên thành viên không tự cấp quyền nói cho mình.
 
@@ -178,7 +196,7 @@ Người bị mời ra không vào lại được. Phòng đã khóa thì chỉ 
 - [x] Giai đoạn 1: tài khoản, tạo/vào phòng, mic, camera, chia sẻ màn hình (máy tính), chat
 - [x] Giai đoạn 2: khóa/mở quyền mic, camera, chia sẻ màn hình, chat; tắt mic mọi người; giơ tay;
       cho phát biểu (được nói kể cả khi phòng khóa mic); đồng chủ phòng; mời ra khỏi phòng; khóa phòng
-- [x] Giai đoạn 3: AI phiên dịch – bật/tắt, cặp ngôn ngữ, phụ đề song ngữ, đọc to, lưu biên bản
-- [ ] Giai đoạn 3 (sau): mỗi người chọn ngôn ngữ nghe riêng, ngắt khi có người nói chen, xem lại biên bản
+- [x] Giai đoạn 3: AI phiên dịch – bật/tắt, cặp ngôn ngữ, phụ đề song ngữ, đọc to
+- [ ] Giai đoạn 3 (sau): mỗi người chọn ngôn ngữ nghe riêng, ngắt khi có người nói chen
 - [ ] Giai đoạn 4: tối ưu phòng 1000 người, load test, ghi hình, triển khai
 - [ ] Giai đoạn 5: app mobile React Native

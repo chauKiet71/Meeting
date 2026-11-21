@@ -25,6 +25,6 @@ export class ChatController {
     @CurrentUser() user: AuthUser,
     @Body(new ZodValidationPipe(sendMessageSchema)) body: SendMessageInput,
   ) {
-    return this.chat.send(code, user.id, body.content);
+    return this.chat.send(code, user.id, body.content, body.clientId);
   }
 }

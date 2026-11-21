@@ -66,6 +66,8 @@ export const updateTranslationSchema = z
     languageA: languageCode.default('zh'),
     languageB: languageCode.default('vi'),
     voice: z.boolean().default(true),
+    /** Từ khoá của buổi họp (mã sản phẩm, tên riêng…): tối đa 100 từ, mỗi từ tối đa 60 ký tự */
+    keywords: z.array(z.string().trim().min(1).max(60)).max(100).default([]),
   })
   .refine((v) => v.languageA !== v.languageB, { message: 'Hai ngôn ngữ phải khác nhau' });
 /** Dữ liệu client gửi (các trường có mặc định thì không bắt buộc) */
@@ -84,19 +86,9 @@ export const updateChatTranslationSchema = z
 export type UpdateChatTranslationInput = z.input<typeof updateChatTranslationSchema>;
 export type UpdateChatTranslationData = z.output<typeof updateChatTranslationSchema>;
 
-/** Agent gửi lên để lưu biên bản */
-export const createTranscriptSchema = z.object({
-  sessionId: z.string().min(1).max(64),
-  speakerId: z.string().min(1).max(128),
-  sourceLang: languageCode,
-  targetLang: languageCode,
-  sourceText: z.string().min(1).max(5000),
-  translatedText: z.string().min(1).max(5000),
-  latencyMs: z.number().int().nonnegative().optional(),
-});
-export type CreateTranscriptInput = z.infer<typeof createTranscriptSchema>;
 
 export const sendMessageSchema = z.object({
   content: z.string().trim().min(1, 'Tin nhắn trống').max(2000, 'Tin nhắn tối đa 2000 ký tự'),
+  clientId: z.string().trim().min(1).max(64).optional(),
 });
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;

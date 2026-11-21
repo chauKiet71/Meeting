@@ -4,20 +4,46 @@
     {
       "name": "api",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gg-meet/api", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gg-meet/api",
+        "dev"
+      ],
       "port": 4000
     },
     {
       "name": "agent",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gg-meet/agent", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gg-meet/agent",
+        "dev"
+      ],
       "port": 8081
     },
     {
       "name": "web",
       "runtimeExecutable": "pnpm",
-      "runtimeArgs": ["--filter", "@gg-meet/web", "dev"],
+      "runtimeArgs": [
+        "--filter",
+        "@gg-meet/web",
+        "dev"
+      ],
       "port": 3000
+    },
+    {
+      "name": "web-3005",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@gg-meet/web",
+        "exec",
+        "next",
+        "dev",
+        "--port",
+        "3005"
+      ],
+      "port": 3005
     }
   ]
 }

@@ -2,7 +2,6 @@ import { BadRequestException, ConflictException, ForbiddenException, Injectable,
 import {
   isPrivileged,
   type CreateRoomInput,
-  type CreateTranscriptInput,
   type JoinResult,
   type LanguageCode,
   type LobbyRequestDto,
@@ -42,6 +41,7 @@ const toTranslationConfig = (s: TranslationSession | null): TranslationConfig | 
         languageA: s.languageA as LanguageCode,
         languageB: s.languageB as LanguageCode,
         voice: s.voiceEnabled,
+        keywords: s.keywords,
       }
     : null;
 
@@ -252,7 +252,7 @@ export class RoomsService {
 
   /**
    * Bật / tắt / đổi cấu hình AI phiên dịch.
-   * Mỗi lần bật hoặc đổi cặp ngôn ngữ là một phiên mới (để biên bản tách theo phiên).
+   * Mỗi lần bật hoặc đổi cặp ngôn ngữ là một phiên mới.
    */
   async setTranslation(code: string, userId: string, input: UpdateTranslationData): Promise<TranslationConfig | null> {
     const room = await this.findByCode(code);
@@ -269,6 +269,7 @@ export class RoomsService {
             languageA: input.languageA,
             languageB: input.languageB,
             voiceEnabled: input.voice,
+            keywords: [...new Set(input.keywords)],
           },
         })
       : null;
@@ -303,13 +304,6 @@ export class RoomsService {
     return chatTranslationOf(updated);
   }
 
-  /** Agent lưu một câu đã dịch vào biên bản */
-  async saveTranscript(input: CreateTranscriptInput): Promise<{ id: string }> {
-    const session = await this.prisma.translationSession.findUnique({ where: { id: input.sessionId } });
-    if (!session) throw new NotFoundException('Không tìm thấy phiên dịch');
-    const row = await this.prisma.transcript.create({ data: input, select: { id: true } });
-    return row;
-  }
 
   private async metadataOf(room: Room): Promise<RoomMetadata> {
     const session = await this.prisma.translationSession.findFirst({
@@ -411,24 +405,21 @@ export class RoomsService {
     return { removed: true };
   }
 
-  /** Chỉ chủ phòng được kết thúc cuộc họp. Mọi người bị ngắt kết nối và không vào lại được */
+  /**
+   * Chỉ chủ phòng được kết thúc cuộc họp. Mọi người bị ngắt kết nối, rồi XOÁ HẾT dữ liệu của cuộc họp:
+   * phòng, thành viên, tin nhắn chat, cấu hình phiên dịch (database tự xoá theo phòng – onDelete: Cascade).
+   * Mã phòng không dùng lại được nữa.
+   */
   async endMeeting(code: string, userId: string): Promise<{ ended: true }> {
     const room = await this.findByCode(code);
     if (room.hostId !== userId) throw new ForbiddenException('Chỉ chủ phòng mới kết thúc được cuộc họp');
-    if (room.status === 'ENDED') return { ended: true };
 
-    const now = new Date();
-    await this.prisma.$transaction([
-      this.prisma.room.update({ where: { id: room.id }, data: { status: 'ENDED', endedAt: now } }),
-      this.prisma.translationSession.updateMany({
-        where: { roomId: room.id, endedAt: null },
-        data: { endedAt: now, enabled: false },
-      }),
-      this.prisma.roomMember.updateMany({ where: { roomId: room.id, leftAt: null }, data: { leftAt: now } }),
-    ]);
+    // Đánh dấu kết thúc trước để không ai vào lại hay gửi tin trong lúc đang ngắt kết nối
+    await this.prisma.room.update({ where: { id: room.id }, data: { status: 'ENDED', endedAt: new Date() } });
     this.lobby.endRoom(room.code);
     await this.livekit.removeInterpreter(room.code);
     await this.livekit.deleteRoom(room.code);
+    await this.prisma.room.delete({ where: { id: room.id } });
     return { ended: true };
   }
 

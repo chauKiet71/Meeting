@@ -11,10 +11,12 @@
     "download-files": "node dist/main.js download-files",
     "simulate": "node --env-file-if-exists=.env dist/tools/simulate-speaker.js",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "bench:stt": "node --env-file-if-exists=.env dist/tools/bench-stt.js"
+    "bench:stt": "node --env-file-if-exists=.env dist/tools/bench-stt.js",
+    "bench:google-stt": "node --env-file-if-exists=.env dist/tools/bench-google-stt.js"
   },
   "dependencies": {
     "@gg-meet/shared": "workspace:*",
+    "@google-cloud/speech": "^8.2.1",
     "@livekit/agents": "^1.10.1",
     "@livekit/agents-plugin-silero": "^1.10.1",
     "@livekit/rtc-node": "^1.2.3",

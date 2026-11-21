@@ -89,6 +89,10 @@ export interface ChatMessageDto {
   translation: ChatTranslation | null;
   /** true: server đang dịch tin này, bản dịch sẽ tới qua topic CHAT_TRANSLATION_TOPIC */
   translating?: boolean;
+  /** Mã do máy người gửi tạo, để thay tin hiện tạm bằng tin từ server */
+  clientId?: string;
+  /** Chỉ ở máy người gửi: tin đang gửi, server chưa nhận */
+  pending?: boolean;
 }
 
 export interface ChatTranslation {
@@ -117,6 +121,8 @@ export interface TranslationConfig {
   languageB: LanguageCode;
   /** AI đọc to bản dịch. Tắt thì chỉ hiện phụ đề */
   voice: boolean;
+  /** Từ khoá của buổi họp (mã sản phẩm, tên riêng…): giúp nhận giọng nghe đúng và giữ nguyên khi dịch */
+  keywords?: string[];
 }
 
 export interface RoomMetadata {

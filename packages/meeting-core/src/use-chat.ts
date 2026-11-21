@@ -1,4 +1,4 @@
-import { useDataChannel } from '@livekit/components-react';
+import { useDataChannel, useLocalParticipant } from '@livekit/components-react';
 import type { ApiClient } from '@gg-meet/api-client';
 import { CHAT_TOPIC, CHAT_TRANSLATION_TOPIC, type ChatMessageDto, type ChatTranslationEvent } from '@gg-meet/shared';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -8,13 +8,15 @@ const decoder = new TextDecoder();
 
 /**
  * Chat trong cuộc họp.
- * - Gửi: qua api (server kiểm tra quyền chat, lưu DB, rồi phát cho cả phòng)
+ * - Gửi: tin hiện NGAY ở máy người gửi (đang gửi), rồi qua api (server kiểm tra quyền chat, phát cho cả phòng,
+ *   vài giây sau mới ghi xuống database). Tin từ server thay tin hiện tạm nhờ `clientId`.
  * - Nhận: qua LiveKit data channel, topic "chat"
  * - Bản dịch (khi phòng bật dịch chat): tới sau qua topic "chat-translation", ghép vào tin theo id
  */
 export function useChat(api: ApiClient, roomCode: string) {
   const [messages, setMessages] = useState<ChatMessageDto[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const { localParticipant } = useLocalParticipant();
   // Bản dịch tới trước khi có tin tương ứng (hiếm): giữ lại để ghép khi tin tới
   const earlyTranslations = useRef(new Map<string, ChatTranslationEvent>());
 
@@ -27,8 +29,11 @@ export function useChat(api: ApiClient, roomCode: string) {
       message = { ...message, translation: early.translation, translating: false };
     }
     setMessages((prev) => {
-      if (prev.some((m) => m.id === message.id)) return prev;
-      const next = [...prev, message].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+      const existing = prev.find((m) => m.id === message.id);
+      // Đã có từ server (data channel tới trước phản hồi api hoặc ngược lại): giữ bản đã có bản dịch
+      if (existing && !existing.pending) return prev;
+      const rest = prev.filter((m) => !(message.clientId && m.pending && m.clientId === message.clientId));
+      const next = [...rest, message].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
       return next.slice(-MAX_IN_MEMORY);
     });
   }, []);
@@ -37,7 +42,13 @@ export function useChat(api: ApiClient, roomCode: string) {
     let alive = true;
     api.chat
       .list(roomCode)
-      .then((history) => alive && setMessages(history))
+      .then((history) =>
+        alive && setMessages((prev) => {
+          // Giữ các tin tới qua data channel trong lúc đang tải lịch sử
+          const ids = new Set(history.map((m) => m.id));
+          return [...history, ...prev.filter((m) => !ids.has(m.id))].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+        }),
+      )
       .catch((e: unknown) => alive && setError(e instanceof Error ? e.message : 'Không tải được tin nhắn'));
     return () => {
       alive = false;
@@ -70,14 +81,29 @@ export function useChat(api: ApiClient, roomCode: string) {
   const send = useCallback(
     async (content: string) => {
       setError(null);
+      const clientId = crypto.randomUUID();
+      // Hiện ngay ở máy mình, không chờ server
+      const local: ChatMessageDto = {
+        id: `local-${clientId}`,
+        clientId,
+        pending: true,
+        roomCode,
+        userId: localParticipant.identity,
+        displayName: localParticipant.name || 'Bạn',
+        content,
+        createdAt: new Date().toISOString(),
+        translation: null,
+      };
+      setMessages((prev) => [...prev, local].slice(-MAX_IN_MEMORY));
       try {
-        append(await api.chat.send(roomCode, { content }));
+        append(await api.chat.send(roomCode, { content, clientId }));
       } catch (e) {
+        setMessages((prev) => prev.filter((m) => m.id !== local.id));
         setError(e instanceof Error ? e.message : 'Không gửi được tin nhắn');
         throw e;
       }
     },
-    [api, roomCode, append],
+    [api, roomCode, append, localParticipant],
   );
 
   return { messages, send, error };

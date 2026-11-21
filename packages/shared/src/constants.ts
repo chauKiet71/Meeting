@@ -22,8 +22,6 @@ export const CHAT_TRANSLATION_TOPIC = 'chat-translation';
 /** Tên agent AI phiên dịch (LiveKit explicit dispatch) */
 export const INTERPRETER_AGENT_NAME = 'interpreter';
 
-/** Header xác thực khi agent gọi api nội bộ */
-export const INTERNAL_KEY_HEADER = 'x-internal-key';
 
 /** Mã phòng dạng abc-defg-hij */
 export const ROOM_CODE_PATTERN = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;

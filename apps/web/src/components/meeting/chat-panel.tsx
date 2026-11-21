@@ -43,6 +43,7 @@ export function ChatPanel({ code }: { code: string }) {
             time={formatTime(m.createdAt)}
             content={m.content}
             translating={m.translating}
+            pending={m.pending}
             translation={
               m.translation && {
                 lang: m.translation.targetLang,

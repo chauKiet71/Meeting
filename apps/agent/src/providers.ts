@@ -1,5 +1,4 @@
-import type { CreateTranscriptInput, LanguageCode } from '@gg-meet/shared';
-import { INTERNAL_KEY_HEADER } from '@gg-meet/shared';
+import type { LanguageCode } from '@gg-meet/shared';
 import { OUTPUT_SAMPLE_RATE, parseWav, resample, WavStreamDecoder } from './audio.js';
 import { loadConfig } from './config.js';
 import { getGoogleAccessToken } from './google-auth.js';
@@ -126,12 +125,19 @@ export async function translate(
   from: LanguageCode,
   to: LanguageCode,
   onPartial?: (partial: string) => void,
+  /** Từ khoá của buổi họp: viết đúng như vậy trong bản dịch (mã sản phẩm, tên riêng…) */
+  keywords: string[] = [],
 ): Promise<string> {
   const cfg = loadConfig();
+  const glossary = keywords.length
+    ? ` Meeting terms (codes, names): ${keywords.map((k) => `"${k}"`).join(', ')}. If the message contains one of them, ` +
+      `even mis-transcribed or spelled out (e.g. "AB 305", "a bê ba không năm" for "AB-305"), write it exactly as listed.`
+    : '';
   const system =
     `You are a professional interpreter in a business meeting. Translate the user's message from ${LANGUAGE_NAME[from]} ` +
-    `to ${LANGUAGE_NAME[to]}. Keep names, numbers, dates and product codes accurate. Use a natural spoken style. ` +
-    `Output only the translation: no quotes, no notes, no explanations.`;
+    `to ${LANGUAGE_NAME[to]}. Keep names, numbers, dates and product codes accurate. Use a natural spoken style.` +
+    glossary +
+    ` Output only the translation: no quotes, no notes, no explanations.`;
 
   const res = await fetch(`${cfg.DEEPINFRA_BASE_URL}/chat/completions`, {
     method: 'POST',
@@ -262,16 +268,3 @@ export async function googleTts(
   return resample(parseWav(Buffer.from(audioContent, 'base64')), OUTPUT_SAMPLE_RATE);
 }
 
-// ---------- Lưu biên bản qua api nội bộ ----------
-
-export async function saveTranscript(input: CreateTranscriptInput): Promise<void> {
-  const cfg = loadConfig();
-  if (!cfg.INTERNAL_API_KEY) return; // chưa cấu hình thì bỏ qua lưu
-  const res = await fetch(`${cfg.API_URL}/internal/transcripts`, {
-    method: 'POST',
-    headers: { [INTERNAL_KEY_HEADER]: cfg.INTERNAL_API_KEY, 'Content-Type': 'application/json' },
-    body: JSON.stringify(input),
-    signal: AbortSignal.timeout(TIMEOUT_MS),
-  });
-  if (!res.ok) await fail('API lưu biên bản', res);
-}

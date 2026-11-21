@@ -37,11 +37,6 @@ export class AppConfig {
   get jwtSecret(): string {
     return this.config.getOrThrow('JWT_SECRET');
   }
-  /** Khóa để agent phiên dịch gọi api nội bộ. Không đặt thì endpoint nội bộ bị tắt */
-  get internalApiKey(): string | undefined {
-    const key = this.config.get<string>('INTERNAL_API_KEY');
-    return key && key.length >= 24 ? key : undefined;
-  }
   /** DeepInfra LLM để dịch tin nhắn chat. Không đặt khóa thì tính năng dịch chat bị tắt */
   get deepinfra(): { apiKey: string; baseUrl: string; model: string; reasoning: string } | undefined {
     const apiKey = this.config.get<string>('DEEPINFRA_API_KEY');

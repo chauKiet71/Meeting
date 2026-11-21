@@ -19,15 +19,27 @@ const schema = z.object({
   GOOGLE_TTS_API_KEY: z.string().optional(),
   GOOGLE_TTS_VOICE_VI: z.string().default('vi-VN-Neural2-A'),
 
-  API_URL: z.string().default('http://localhost:4000/api'),
-  INTERNAL_API_KEY: z.string().optional(),
+  /**
+   * Nhận giọng nói: "google" = Google Speech-to-Text theo luồng (nhanh, cần service account),
+   * "whisper" = DeepInfra Whisper. Để trống: có service account thì dùng google.
+   */
+  STT_PROVIDER: z.enum(['google', 'whisper', '']).optional(),
+  GOOGLE_STT_MODEL: z.string().default('latest_long'),
+  /** Từ khoá dùng chung mọi phòng (mã sản phẩm, tên riêng…), cách nhau bằng dấu phẩy. Chủ phòng còn thêm được từ khoá riêng */
+  GOOGLE_STT_PHRASES: z.string().default(''),
+
 })
   // Biến để trống ("") coi như chưa đặt
   .transform((env) => ({
     ...env,
     GOOGLE_APPLICATION_CREDENTIALS: env.GOOGLE_APPLICATION_CREDENTIALS || undefined,
     GOOGLE_TTS_API_KEY: env.GOOGLE_TTS_API_KEY || undefined,
+    STT_PROVIDER: (env.STT_PROVIDER || (env.GOOGLE_APPLICATION_CREDENTIALS ? 'google' : 'whisper')) as 'google' | 'whisper',
   }))
+  .refine((env) => env.STT_PROVIDER !== 'google' || env.GOOGLE_APPLICATION_CREDENTIALS, {
+    path: ['STT_PROVIDER'],
+    message: 'STT_PROVIDER=google cần GOOGLE_APPLICATION_CREDENTIALS (service account)',
+  })
   .refine((env) => env.GOOGLE_APPLICATION_CREDENTIALS || env.GOOGLE_TTS_API_KEY, {
     path: ['GOOGLE_APPLICATION_CREDENTIALS'],
     message: 'Cần GOOGLE_APPLICATION_CREDENTIALS (đường dẫn file service account) hoặc GOOGLE_TTS_API_KEY',

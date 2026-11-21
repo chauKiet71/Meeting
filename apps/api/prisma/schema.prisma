@@ -108,30 +108,16 @@ model TranslationSession {
   playbackMode PlaybackMode @default(ROOM)
   overlapMode  OverlapMode  @default(QUEUE)
   subtitles    Boolean      @default(true)
+  /// Từ khoá của buổi họp (mã sản phẩm, tên riêng…): giúp nhận giọng nghe đúng, giữ nguyên khi dịch
+  keywords     String[]     @default([])
   startedAt    DateTime     @default(now())
   endedAt      DateTime?
 
   room        Room         @relation(fields: [roomId], references: [id], onDelete: Cascade)
-  transcripts Transcript[]
 
   @@index([roomId])
 }
 
-model Transcript {
-  id             String   @id @default(cuid())
-  sessionId      String
-  speakerId      String
-  sourceLang     String
-  targetLang     String
-  sourceText     String
-  translatedText String
-  latencyMs      Int?
-  createdAt      DateTime @default(now())
-
-  session TranslationSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
-
-  @@index([sessionId, createdAt])
-}
 
 enum RoomStatus {
   SCHEDULED
