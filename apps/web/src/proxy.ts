@@ -25,5 +25,6 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.\\w+$).*)'],
+  // Bỏ qua /api: các request đó được chuyển tiếp sang api (next.config.ts), api tự kiểm tra đăng nhập
+  matcher: ['/((?!api/|_next/static|_next/image|favicon.ico|.*\\.\\w+$).*)'],
 };
