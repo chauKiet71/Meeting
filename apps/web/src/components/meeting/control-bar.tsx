@@ -98,7 +98,8 @@ function HandButton({ code, notify }: { code: string; notify: (msg: string) => v
 
 interface ControlBarProps {
   code: string;
-  tab: PanelTab;
+  /** Tab đang mở ở bảng bên, null khi bảng bên đang ẩn */
+  tab: PanelTab | null;
   privileged: boolean;
   /** Chủ phòng thấy nút "Kết thúc" thay vì "Rời cuộc họp" */
   isHost: boolean;

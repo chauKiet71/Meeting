@@ -88,6 +88,7 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
   const lobby = useLobbyRequests(api, code, privileged);
   const [tab, setTab] = useState<PanelTab>('chat');
   const [panelOpen, setPanelOpen] = useState(false); // chỉ dùng trên điện thoại
+  const [deskPanelOpen, setDeskPanelOpen] = useState(true); // chỉ dùng trên màn hình lớn
 
   const activeTab: PanelTab = tab === 'perm' && !privileged ? 'chat' : tab;
   const tabs = [
@@ -153,6 +154,7 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
             'flex w-[360px] shrink-0 flex-col overflow-hidden rounded-panel bg-ink-2 lg:w-[360px]',
             'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:h-[62dvh] max-md:w-auto max-md:rounded-b-none max-md:transition-transform',
             !panelOpen && 'max-md:translate-y-full',
+            !deskPanelOpen && 'md:hidden',
           )}
         >
           <Tabs label="Bảng bên" items={tabs} value={activeTab} onChange={setTab} />
@@ -176,11 +178,17 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
 
       <ControlBar
         code={code}
-        tab={activeTab}
+        tab={deskPanelOpen ? activeTab : null}
         privileged={privileged}
         isHost={role === 'HOST'}
         onSelectTab={(t) => {
+          // Bấm lại tab đang mở thì ẩn bảng bên, bấm tab khác thì mở tab đó
+          if (deskPanelOpen && t === activeTab) {
+            setDeskPanelOpen(false);
+            return;
+          }
           setTab(t);
+          setDeskPanelOpen(true);
           setPanelOpen(true);
         }}
         onTogglePanel={() => setPanelOpen((o) => !o)}

@@ -2,7 +2,7 @@
 
 import { createRoomSchema, roomCodeSchema, type RoomDto, type UserDto } from '@gg-meet/shared';
 import { Avatar, Brand, Button, cn } from '@gg-meet/ui-web';
-import { Plus } from 'lucide-react';
+import { Check, Link2, Plus, Video } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
@@ -12,13 +12,16 @@ const inputRow =
   'flex h-[52px] min-w-0 flex-1 overflow-hidden rounded-[14px] border-[1.5px] border-paper-2 bg-white focus-within:border-ink';
 const inputClass = 'min-w-0 flex-1 bg-transparent px-4 text-ink outline-none placeholder:text-[#8aa29e]';
 
-function whenLabel(room: RoomDto) {
-  if (room.status === 'LIVE') return { big: 'Đang họp', small: 'tham gia ngay' };
+function createdLabel(room: RoomDto) {
   const d = new Date(room.createdAt);
-  return {
-    big: d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }),
-    small: d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' }),
-  };
+  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
+  return `${room.status === 'ENDED' ? 'Đã kết thúc' : 'Tạo lúc'} ${time}, ${date}`;
+}
+
+/** Cuộc họp đang diễn ra lên đầu, các phòng còn lại giữ nguyên thứ tự */
+function sortRooms(rooms: RoomDto[]) {
+  return [...rooms].sort((a, b) => Number(b.status === 'LIVE') - Number(a.status === 'LIVE'));
 }
 
 export function HomeView() {
@@ -96,7 +99,7 @@ export function HomeView() {
       <main className="mx-auto grid w-full max-w-[1240px] gap-12 px-5 py-10 sm:px-10 sm:py-14 xl:grid-cols-[1.1fr_1fr] xl:gap-14">
         <section>
           <h1 className="max-w-[14ch] text-[clamp(32px,4vw,44px)] leading-[1.16] font-extrabold tracking-[-0.03em]">
-            {me ? `Chào ${me.displayName}, hôm nay họp với ai?` : 'Hôm nay họp với ai?'}
+            {me ? `Chào ${me.displayName}, bắt đầu cuộc họp nào!` : 'Bắt đầu cuộc họp nào!'}
           </h1>
           <p className="mt-3 max-w-[44ch] text-[16.5px] text-muted-ink">
             Tạo cuộc họp mới rồi gửi link cho mọi người, hoặc nhập mã để vào phòng có sẵn.
@@ -139,37 +142,61 @@ export function HomeView() {
           {rooms === null && <p className="text-muted-ink">Đang tải…</p>}
           {rooms?.length === 0 && (
             <p className="border-y border-paper-2 py-6 text-muted-ink">
-              Chưa có cuộc họp nào. Tạo cuộc họp đầu tiên rồi gửi link cho mọi người.
+              Chưa có cuộc họp nào. Tạo cuộc họp mới rồi gửi link cho mọi người.
             </p>
           )}
           {rooms && rooms.length > 0 && (
-            <ul className="border-b border-paper-2">
-              {rooms.map((room) => {
-                const when = whenLabel(room);
+            <ul className="flex flex-col gap-2.5">
+              {sortRooms(rooms).map((room) => {
+                const live = room.status === 'LIVE';
                 return (
                   <li
                     key={room.id}
-                    className="grid grid-cols-[88px_1fr] items-center gap-x-4 gap-y-2.5 border-t border-paper-2 py-4 sm:grid-cols-[88px_1fr_auto]"
+                    className={cn(
+                      'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-[1.5px] bg-white p-3.5 pr-4 transition-colors',
+                      live ? 'border-ok/40' : 'border-paper-2 hover:border-mist',
+                    )}
                   >
-                    <div className="text-[13px] leading-tight text-muted-ink">
-                      <b className="block text-[19px] tracking-[-0.02em] whitespace-nowrap text-ink">{when.big}</b>
-                      {when.small}
+                    <div
+                      className={cn(
+                        'grid size-11 shrink-0 place-items-center rounded-xl',
+                        live ? 'bg-ok/15 text-[#1f8a5a]' : 'bg-paper text-muted-ink',
+                      )}
+                    >
+                      <Video size={20} aria-hidden />
                     </div>
-                    <div className="min-w-0">
-                      <h3 className="truncate text-[15.5px] font-semibold">{room.title}</h3>
-                      <p className="mt-0.5 text-[13px] text-muted-ink">
-                        {room.hostId === me?.id ? 'Bạn là chủ phòng' : `Chủ phòng: ${room.hostName}`}, mã {room.code}
-                      </p>
+                    <div className="min-w-0 flex-1">
+                      <h3 className="line-clamp-2 text-[15.5px] leading-snug font-semibold break-words sm:line-clamp-1" title={room.title}>
+                        {room.title}
+                      </h3>
+                      {live ? (
+                        <p className="mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold text-[#1f8a5a]">
+                          <span className="relative flex size-2" aria-hidden>
+                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-60" />
+                            <span className="relative inline-flex size-2 rounded-full bg-ok" />
+                          </span>
+                          Đang diễn ra
+                        </p>
+                      ) : (
+                        <p className="mt-0.5 text-[13px] text-muted-ink">{createdLabel(room)}</p>
+                      )}
                     </div>
-                    <div className="col-start-2 flex gap-2 sm:col-start-auto">
-                      <Button variant="outline" size="sm" onClick={() => copyLink(room.code)}>
-                        {copied === room.code ? 'Đã sao chép' : 'Sao chép link'}
+                    <div className="ml-auto flex shrink-0 gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="w-9 px-0"
+                        onClick={() => copyLink(room.code)}
+                        title={copied === room.code ? 'Đã sao chép' : 'Sao chép liên kết'}
+                        aria-label={copied === room.code ? 'Đã sao chép' : 'Sao chép liên kết'}
+                      >
+                        {copied === room.code ? <Check size={16} aria-hidden /> : <Link2 size={17} className="-rotate-45" aria-hidden />}
                       </Button>
                       <Link
                         href={`/r/${room.code}`}
                         className={cn(
                           'inline-flex h-9 items-center rounded-lg px-3.5 text-[13.5px] font-semibold',
-                          room.status === 'LIVE' ? 'bg-ink text-paper' : 'border-[1.5px] border-paper-2 bg-white',
+                          live ? 'bg-ink text-paper hover:bg-ink-3' : 'border-[1.5px] border-paper-2 bg-white hover:border-ink',
                         )}
                       >
                         Tham gia
