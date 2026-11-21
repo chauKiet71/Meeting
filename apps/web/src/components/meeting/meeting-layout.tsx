@@ -92,6 +92,14 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
   const [panelOpen, setPanelOpen] = useState(false); // chỉ dùng trên điện thoại
   const [deskPanelOpen, setDeskPanelOpen] = useState(true); // chỉ dùng trên màn hình lớn
 
+  // Điện thoại: phím Esc (bàn phím rời) cũng đóng bảng bên
+  useEffect(() => {
+    if (!panelOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setPanelOpen(false);
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [panelOpen]);
+
   const activeTab: PanelTab = tab === 'perm' && !privileged ? 'chat' : tab;
   const tabs = [
     { value: 'chat' as const, label: 'Chat' },
@@ -150,15 +158,33 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
           )}
         </section>
 
+        {/* Điện thoại: chạm ra ngoài bảng thì bảng trượt xuống */}
+        <div
+          aria-hidden
+          onClick={() => setPanelOpen(false)}
+          className={cn(
+            'fixed inset-0 z-10 bg-black/40 transition-opacity duration-300 md:hidden',
+            panelOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
+          )}
+        />
         <aside
           aria-label="Bảng bên"
           className={cn(
             'flex w-[360px] shrink-0 flex-col overflow-hidden rounded-panel bg-ink-2 lg:w-[360px]',
-            'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:h-[62dvh] max-md:w-auto max-md:rounded-b-none max-md:transition-transform',
+            'max-md:fixed max-md:inset-x-0 max-md:bottom-0 max-md:z-20 max-md:h-[62dvh] max-md:w-auto max-md:rounded-b-none',
+            'max-md:transition-transform max-md:duration-300 max-md:ease-out',
             !panelOpen && 'max-md:translate-y-full',
             !deskPanelOpen && 'md:hidden',
           )}
         >
+          <button
+            type="button"
+            onClick={() => setPanelOpen(false)}
+            className="grid h-5 shrink-0 place-items-center md:hidden"
+          >
+            <span aria-hidden className="h-1 w-10 rounded-full bg-mist/50" />
+            <span className="sr-only">Đóng bảng bên</span>
+          </button>
           <Tabs label="Bảng bên" items={tabs} value={activeTab} onChange={setTab} />
           {activeTab === 'chat' && <ChatPanel code={code} />}
           {activeTab === 'people' && <PeoplePanel code={code} notify={notify} lobby={privileged ? lobby : null} />}
