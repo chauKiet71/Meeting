@@ -2,6 +2,7 @@
 
 import { loginSchema, registerSchema } from '@gg-meet/shared';
 import { Brand, Button, Field } from '@gg-meet/ui-web';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useState, type FormEvent, type ReactNode } from 'react';
@@ -10,10 +11,22 @@ import { api, errorMessage, fieldErrors, safeNext } from '@/lib/api';
 function AuthCard({ title, lead, children }: { title: string; lead: ReactNode; children: ReactNode }) {
   return (
     <div className="w-full max-w-[380px]">
-      <Brand tone="light" className="mb-10 lg:hidden" />
+      <div className="mb-10 flex justify-center">
+        <Link href="/" aria-label="Về trang chủ Go Meet">
+          <Brand tone="light" />
+        </Link>
+      </div>
       <h1 className="text-[28px] font-bold tracking-[-0.02em]">{title}</h1>
       <p className="mt-1.5 mb-7 text-muted-ink">{lead}</p>
       {children}
+      {/* Quay về trang chủ, ngay dưới nút Đăng nhập / Tạo tài khoản */}
+      <Link
+        href="/"
+        className="mt-4 flex items-center justify-center gap-1.5 rounded-lg py-2 text-sm font-semibold text-muted-ink hover:bg-paper-2 hover:text-ink"
+      >
+        <ArrowLeft size={16} aria-hidden />
+        Về trang chủ
+      </Link>
     </div>
   );
 }

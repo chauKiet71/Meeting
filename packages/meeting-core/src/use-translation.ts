@@ -2,7 +2,7 @@ import { useDataChannel, useRemoteParticipants, useRoomInfo } from '@livekit/com
 import { TRANSLATION_TOPIC, type ChatTranslationConfig, type TranslationConfig, type TranslationLine } from '@gg-meet/shared';
 import { ParticipantEvent, type RemoteParticipant } from 'livekit-client';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { parseChatTranslation, parseTranslation } from './metadata';
+import { parseChatTranslation, parseTranslation, parseTranslationPaused } from './metadata';
 
 const MAX_LINES = 100;
 const decoder = new TextDecoder();
@@ -11,6 +11,12 @@ const decoder = new TextDecoder();
 export function useRoomTranslation(): TranslationConfig | null {
   const { metadata } = useRoomInfo();
   return useMemo(() => parseTranslation(metadata), [metadata]);
+}
+
+/** AI phiên dịch đang tạm dừng vì chủ phòng hết thời gian dùng */
+export function useTranslationPaused(): boolean {
+  const { metadata } = useRoomInfo();
+  return useMemo(() => parseTranslationPaused(metadata), [metadata]);
 }
 
 /** Cấu hình dịch tin nhắn chat của phòng (null = đang tắt) */

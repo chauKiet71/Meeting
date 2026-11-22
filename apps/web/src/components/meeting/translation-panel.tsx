@@ -11,9 +11,16 @@ import {
 import { useInterpreterVolume } from '@gg-meet/meeting-core';
 import { cn, hasCjk, LangChip, Switch } from '@gg-meet/ui-web';
 import type { RemoteParticipant } from 'livekit-client';
-import { Volume2 } from 'lucide-react';
+import { CircleCheck, Clock, Copy, ExternalLink, Lock, PauseCircle, Send, Volume2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { ApiError } from '@gg-meet/api-client';
 import { api, errorMessage, formatTime } from '@/lib/api';
+import { formatCountdown, type TranslationQuota } from './use-translation-quota';
+
+/** Link Zalo của bộ phận hỗ trợ, vd. https://zalo.me/0912345678 */
+const SUPPORT_ZALO_URL = process.env.NEXT_PUBLIC_SUPPORT_ZALO_URL;
+/** Đã xem thông báo thời gian dùng thử (chỉ hiện một lần) */
+const TRIAL_ACK_KEY = 'gg-meet:translation-trial-ack';
 
 type Pair = readonly [LanguageCode, LanguageCode];
 
@@ -34,15 +41,34 @@ interface Props {
   showSource: boolean;
   onShowSourceChange: (v: boolean) => void;
   notify: (msg: string) => void;
+  quota: TranslationQuota;
+  /** AI phiên dịch bị dừng vì chủ phòng hết thời gian */
+  paused: boolean;
 }
 
-export function TranslationPanel({ code, privileged, config, chatConfig, interpreter, lines, showSource, onShowSourceChange, notify }: Props) {
+export function TranslationPanel({
+  code,
+  privileged,
+  config,
+  chatConfig,
+  interpreter,
+  lines,
+  showSource,
+  onShowSourceChange,
+  notify,
+  quota,
+  paused,
+}: Props) {
   // Lựa chọn của chủ phòng khi phiên dịch đang tắt (để bật lên với cặp này)
   const [pair, setPair] = useState<Pair>(LANGUAGE_PAIRS[0]!);
   const [voice, setVoice] = useState(true);
   const [keywordsText, setKeywordsText] = useState('');
   const [busy, setBusy] = useState(false);
   const { volume, setVolume } = useInterpreterVolume(interpreter);
+  // Đang hỏi xác nhận thời gian dùng thử trước khi bật
+  const [confirmTrial, setConfirmTrial] = useState(false);
+  // Đã bấm gửi yêu cầu nâng cấp: hiện tin nhắn đã sao chép
+  const [upgradeText, setUpgradeText] = useState<string | null>(null);
 
   useEffect(() => {
     if (config) {
@@ -90,13 +116,50 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
       else notify('Đã cập nhật phiên dịch');
     } catch (e) {
       notify(errorMessage(e));
+      // 402: hết thời gian dùng, tải lại để hiện thẻ nâng cấp
+      if (e instanceof ApiError && e.status === 402) quota.refresh();
     } finally {
       setBusy(false);
     }
   }
 
+  const limitSec = quota.quota?.limitSec ?? null;
+  const trialMinutes = Math.round((limitSec ?? 0) / 60);
+
+  /** Bật lần đầu với tài khoản dùng thử: hỏi xác nhận trước */
+  function toggleTranslation(v: boolean) {
+    if (v && limitSec !== null && !localStorage.getItem(TRIAL_ACK_KEY)) {
+      setConfirmTrial(true);
+      return;
+    }
+    void apply({ enabled: v });
+  }
+
+  async function copyUpgrade(text: string) {
+    try {
+      await navigator.clipboard.writeText(text);
+      notify('Đã sao chép thông tin tài khoản');
+    } catch {
+      notify('Không sao chép được, hãy chép tay tin nhắn bên dưới');
+    }
+  }
+
+  /** Sao chép email rồi mở Zalo hỗ trợ ở tab mới */
+  async function requestUpgrade() {
+    const text = [
+      'Tôi muốn nâng cấp AI phiên dịch.',
+      quota.quota?.hostEmail ? `Email: ${quota.quota.hostEmail}` : `Mã phòng: ${code}`,
+    ].join('\n');
+    setUpgradeText(text);
+    // Mở tab trước khi chờ sao chép, để trình duyệt không chặn cửa sổ bật lên
+    if (SUPPORT_ZALO_URL) window.open(SUPPORT_ZALO_URL, '_blank', 'noopener,noreferrer');
+    await copyUpgrade(text);
+    if (!SUPPORT_ZALO_URL) notify('Chưa cấu hình link Zalo hỗ trợ (NEXT_PUBLIC_SUPPORT_ZALO_URL)');
+  }
+
   const enabled = config !== null;
   const status = !enabled ? null : interpreter ? 'AI đang nghe và dịch' : 'AI đang vào phòng…';
+  const exhausted = quota.exhausted && !enabled;
 
   return (
     <div className="flex-1 overflow-y-auto px-4 py-3.5">
@@ -129,12 +192,104 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
             })}
           </div>
 
-          <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
-            <div className="flex-1">
-              <b className="block text-sm font-semibold">AI phiên dịch</b>
-              <small className="text-[12.5px] text-mist">{status ?? 'Dịch lời mỗi người sau khi nói xong'}</small>
+          <div className="mt-3 border-b border-line pb-3">
+            <div className={cn('flex items-center gap-3', exhausted && 'opacity-50')}>
+              <div className="flex-1">
+                <b className="flex items-center gap-2 text-sm font-semibold">
+                  AI phiên dịch
+                  {limitSec !== null && <TrialChip remainingSec={quota.remainingSec ?? 0} running={enabled} />}
+                </b>
+                <small className={cn('text-[12.5px]', enabled && interpreter ? 'text-ok' : 'text-mist')}>
+                  {exhausted ? 'Đã tắt' : (status ?? 'Dịch lời mỗi người sau khi nói xong')}
+                </small>
+              </div>
+              <Switch label="AI phiên dịch" checked={enabled} disabled={busy || exhausted} onCheckedChange={toggleTranslation} />
             </div>
-            <Switch label="AI phiên dịch" checked={enabled} disabled={busy} onCheckedChange={(v) => apply({ enabled: v })} />
+
+            {confirmTrial && (
+              <div role="alertdialog" aria-labelledby="trial-title" className="mt-3 rounded-xl border border-line bg-ink-2 p-3">
+                <b id="trial-title" className="flex items-center gap-1.5 text-sm font-semibold">
+                  <Clock size={16} aria-hidden />
+                  Bạn có {trialMinutes} phút dùng thử
+                </b>
+                <p className="mt-1 text-[12.5px] text-mist">
+                  Thời gian tính từ lúc bật phiên dịch, kể cả khi không ai nói. Hết thời gian, phiên dịch tự tắt.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => {
+                    localStorage.setItem(TRIAL_ACK_KEY, '1');
+                    setConfirmTrial(false);
+                    void apply({ enabled: true });
+                  }}
+                  className="mt-3 w-full rounded-lg bg-paper py-2 text-[13px] font-semibold text-ink"
+                >
+                  Bắt đầu dùng thử
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setConfirmTrial(false)}
+                  className="mt-1.5 w-full rounded-lg border border-line py-2 text-[13px] font-semibold"
+                >
+                  Để sau
+                </button>
+              </div>
+            )}
+
+            {enabled && limitSec !== null && (
+              <TrialMeter limitSec={limitSec} remainingSec={quota.remainingSec ?? 0} onUpgrade={() => void requestUpgrade()} />
+            )}
+
+            {exhausted && (
+              <div className="mt-3 rounded-xl border border-line bg-ink-2 p-3">
+                {upgradeText ? (
+                  <>
+                    <b className="flex items-center gap-1.5 text-sm font-semibold">
+                      <CircleCheck size={16} className="text-ok" aria-hidden />
+                      Đang mở Zalo hỗ trợ
+                    </b>
+                    <p className="mt-1 text-[12.5px] text-mist">Đã sao chép tin nhắn dưới đây. Dán vào khung chat Zalo rồi gửi.</p>
+                    <pre className="mt-2 rounded-lg border border-dashed border-line bg-ink px-3 py-2 font-sans text-[12.5px] whitespace-pre-wrap">
+                      {upgradeText}
+                    </pre>
+                    <button
+                      type="button"
+                      onClick={() => void copyUpgrade(upgradeText)}
+                      className="mt-2 flex w-full items-center justify-center gap-1.5 rounded-lg border border-line py-2 text-[13px] font-semibold"
+                    >
+                      <Copy size={15} aria-hidden />
+                      Sao chép lại
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void requestUpgrade()}
+                      className="mt-1.5 w-full text-center text-[12.5px] text-mist underline"
+                    >
+                      Mở lại Zalo
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <b className="flex items-center gap-1.5 text-sm font-semibold">
+                      <Lock size={16} aria-hidden />
+                      Đã dùng hết {trialMinutes} phút dùng thử
+                    </b>
+                    <p className="mt-1 text-[12.5px] text-mist">
+                      Nhắn bộ phận hỗ trợ qua Zalo để nâng cấp tài khoản và dùng tiếp AI phiên dịch.
+                    </p>
+                    <button
+                      type="button"
+                      onClick={() => void requestUpgrade()}
+                      className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg bg-paper py-2 text-[13px] font-semibold text-ink"
+                    >
+                      <Send size={15} aria-hidden />
+                      Gửi yêu cầu nâng cấp
+                      <ExternalLink size={14} aria-hidden />
+                    </button>
+                  </>
+                )}
+              </div>
+            )}
           </div>
 
           <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
@@ -193,7 +348,18 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
         </>
       ) : (
         <>
-          {!enabled && <p className="text-sm text-mist">Chủ phòng chưa bật AI phiên dịch.</p>}
+          {!enabled &&
+            (paused ? (
+              <div className="flex items-start gap-2.5 rounded-xl border border-line bg-ink-2 p-3">
+                <PauseCircle size={18} className="mt-0.5 shrink-0 text-mist" aria-hidden />
+                <div>
+                  <b className="block text-sm font-semibold">Phiên dịch đã tạm dừng</b>
+                  <small className="text-[12.5px] text-mist">Chủ phòng sẽ bật lại khi sẵn sàng.</small>
+                </div>
+              </div>
+            ) : (
+              <p className="text-sm text-mist">Chủ phòng chưa bật AI phiên dịch.</p>
+            ))}
           {chatConfig && (
             <p className="mb-3 text-sm">
               Tin nhắn chat đang được dịch <b>{pairLabel([chatConfig.languageA, chatConfig.languageB])}</b>
@@ -261,6 +427,61 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
           </ol>
         </>
       )}
+    </div>
+  );
+}
+
+/** Nhãn cạnh tên "AI phiên dịch": đếm ngược khi đang chạy, vàng khi còn dưới 1 phút, đỏ khi hết */
+function TrialChip({ remainingSec, running }: { remainingSec: number; running: boolean }) {
+  const tone =
+    remainingSec === 0 ? 'bg-danger text-white' : running && remainingSec <= 60 ? 'bg-lang-vi text-ink' : 'bg-ink-3 text-paper';
+  return (
+    <span className={cn('inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] font-medium', tone)}>
+      {remainingSec === 0 ? (
+        'Hết lượt'
+      ) : running ? (
+        <>
+          <Clock size={12} aria-hidden />
+          <span className="sr-only">Thời gian dùng thử còn</span>
+          {formatCountdown(remainingSec)}
+        </>
+      ) : (
+        'Dùng thử'
+      )}
+    </span>
+  );
+}
+
+function TrialMeter({ limitSec, remainingSec, onUpgrade }: { limitSec: number; remainingSec: number; onUpgrade: () => void }) {
+  const used = limitSec - remainingSec;
+  const low = remainingSec <= 60;
+  return (
+    <div className="mt-3">
+      <div className="flex justify-between text-[12px]">
+        <span>Thời gian dùng thử</span>
+        <span className={low ? 'text-lang-vi' : 'text-mist'}>
+          {formatCountdown(used)} / {formatCountdown(limitSec)}
+        </span>
+      </div>
+      <div
+        role="progressbar"
+        aria-label="Thời gian dùng thử đã dùng"
+        aria-valuemin={0}
+        aria-valuemax={limitSec}
+        aria-valuenow={used}
+        className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-ink-3"
+      >
+        <i
+          className={cn('block h-full transition-[width] duration-1000 ease-linear', low ? 'bg-lang-vi' : 'bg-ok')}
+          style={{ width: `${Math.min(100, (used / limitSec) * 100)}%` }}
+        />
+      </div>
+      <small className="mt-1.5 block text-[12px] text-mist">
+        Cần dùng lâu hơn?{' '}
+        <button type="button" onClick={onUpgrade} className="text-paper underline">
+          Nâng cấp qua Zalo
+        </button>
+      </small>
     </div>
   );
 }

@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Go Meet – Trang chủ (mockup v4)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@500;700&family=Noto+Sans+JP:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #0e2a2f;
+    --ink-2: #143840;
+    --ink-3: #1e4a52;
+    --line: #2a5a62;
+    --paper: #edf3f0;
+    --mist: #93ada8;
+    --vi: #f2b544;
+    --zh: #ff7a6b;
+    --en: #8ab4ff;
+    --ja: #c9b8f0;
+    --ok: #4cc38a;
+    --sans: 'Be Vietnam Pro', 'Noto Sans SC', system-ui, sans-serif;
+    --pad: clamp(20px, 6vw, 96px);
+  }
+  * { box-sizing: border-box; margin: 0; }
+  html, body { height: 100%; }
+  body {
+    font-family: var(--sans); background: var(--ink); color: var(--paper);
+    -webkit-font-smoothing: antialiased;
+    display: flex; flex-direction: column; min-height: 100dvh;
+  }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--vi); outline-offset: 4px; border-radius: 8px; }
+
+  /* ---------- Header ---------- */
+  .top { display: flex; align-items: center; justify-content: space-between; padding: 22px var(--pad); }
+  .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 18px; letter-spacing: -0.01em; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; background: linear-gradient(135deg, #ff9a4d, #ff6f73 50%, #ee5fa8); display: grid; place-items: center; }
+  .brand-mark span { width: 12px; height: 12px; border-radius: 4px; background: #fff; }
+  .me { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--mist); }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--en); color: var(--ink); display: grid; place-items: center; font-size: 13px; font-weight: 700; }
+  .ghost { border: 0; background: transparent; padding: 6px 8px; font-size: 13.5px; font-weight: 600; color: var(--mist); cursor: pointer; border-radius: 8px; }
+  .ghost:hover { color: var(--paper); }
+
+  /* ---------- Phần chính: chỉ một việc là bắt đầu cuộc họp ---------- */
+  main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 24px var(--pad) 48px; }
+  .inner { width: 100%; max-width: 720px; margin: 0 auto; text-align: center; }
+
+  .sub { display: flex; align-items: center; justify-content: center; gap: 10px; min-height: 28px; }
+  .lang { flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px 4px 7px; border-radius: 7px; background: var(--ink-3); color: var(--paper); font-size: 12.5px; font-weight: 700; }
+  .lang i { width: 8px; height: 8px; border-radius: 50%; background: var(--c); }
+  .sub p { min-width: 0; font-size: 15.5px; font-weight: 500; color: var(--c); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .lang.fact { padding: 5px; color: var(--c); }
+  .lang.fact svg { display: block; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  h1 {
+    margin: 16px auto 0;
+    font-size: clamp(30px, 4vw, 52px); line-height: 1.1; font-weight: 800; letter-spacing: -0.03em;
+    max-width: 16ch; text-wrap: balance;
+  }
+
+  /* Ô nhập cỡ chữ lớn, chỉ có gạch chân: gõ tên là thấy cuộc họp thành hình */
+  .command { margin-top: clamp(32px, 5vh, 48px); text-align: left; }
+  .command label, .hint { text-align: center; }
+  .command label { display: block; font-size: 14px; font-weight: 600; color: var(--mist); }
+  .field { display: flex; align-items: flex-end; gap: 16px; border-bottom: 2px solid var(--line); transition: border-color .15s; }
+  .field:focus-within { border-color: var(--vi); }
+  .field input {
+    flex: 1; min-width: 0;
+    height: 60px;
+    border: 0; outline: 0; background: transparent;
+    font-size: clamp(19px, 2vw, 24px); font-weight: 600; letter-spacing: -0.02em;
+    caret-color: var(--vi);
+  }
+  .field input::placeholder { color: #4f7a78; }
+  .go {
+    flex: none; margin-bottom: 10px;
+    height: 44px; padding: 0 20px;
+    display: inline-flex; align-items: center; gap: 10px;
+    border: 0; border-radius: 999px; cursor: pointer;
+    background: var(--paper); color: var(--ink);
+    font-size: 15px; font-weight: 700;
+    transition: background .15s;
+  }
+  .go:hover { background: #fff; }
+  .go.join { background: var(--vi); }
+  .hint { margin-top: 14px; font-size: 14px; color: var(--mist); }
+  .hint b { color: var(--paper); font-weight: 600; }
+
+  /* ---------- Thanh đáy: cuộc họp đang diễn ra ---------- */
+  .dock { padding: 0 var(--pad) 24px; }
+  .live {
+    display: flex; align-items: center; gap: 14px; flex-wrap: wrap;
+    padding: 12px 12px 12px 18px;
+    background: var(--ink-2); border: 1px solid color-mix(in srgb, var(--ok) 40%, transparent);
+    border-radius: 16px;
+    max-width: 720px; margin: 0 auto;
+  }
+  .pulse { position: relative; flex: none; width: 10px; height: 10px; }
+  .pulse::before, .pulse::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); }
+  .pulse::before { animation: ping 1.6s cubic-bezier(0, 0, .2, 1) infinite; }
+  @keyframes ping { 75%, 100% { transform: scale(2.4); opacity: 0; } }
+  .live-text { flex: 1 1 220px; min-width: 0; font-size: 15px; }
+  .live-text b { font-weight: 700; }
+  .live-text span { color: var(--mist); }
+  .live-text em { font-style: normal; color: var(--ok); font-weight: 600; }
+  .people { display: flex; }
+  .people span { width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--ink-2); margin-left: -8px; display: grid; place-items: center; font-size: 11.5px; font-weight: 700; color: var(--ink); }
+  .people span:first-child { margin-left: 0; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 10px; cursor: pointer; background: transparent; border: 1px solid var(--line); color: var(--paper); display: grid; place-items: center; }
+  .icon-btn:hover { border-color: var(--mist); }
+  .icon-btn.done { border-color: var(--ok); color: var(--ok); }
+  .btn-join { white-space: nowrap; height: 40px; padding: 0 18px; border: 0; border-radius: 10px; cursor: pointer; background: var(--ok); color: var(--ink); font-size: 14.5px; font-weight: 700; }
+  .btn-join:hover { background: #5dd39a; }
+
+  .intro { display: none; align-items: center; justify-content: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--mist); }
+  body[data-state="empty"] .live { display: none; }
+  body[data-state="empty"] .intro { display: flex; }
+
+  @media (max-width: 640px) {
+    .field { flex-wrap: wrap; border-bottom: 0; }
+    .field input { flex-basis: 100%; border-bottom: 2px solid var(--line); }
+    .field input:focus { border-color: var(--vi); }
+    .go { width: 100%; justify-content: center; margin: 4px 0 0; }
+    .people { display: none; }
+    .live .btn-join { flex: 1; }
+    .me .name { display: none; }
+    .note { display: none; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation: none !important; transition: none !important; }
+  }
+
+  /* Ghi chú mockup – không thuộc thiết kế */
+  .note { position: fixed; right: 16px; top: 72px; z-index: 10; max-width: 260px; padding: 12px 14px; border-radius: 12px; background: #fff; color: #4a6a68; border: 1px dashed var(--mist); font-size: 12.5px; line-height: 1.5; }
+  .note b { color: var(--ink); }
+  .switch { display: flex; gap: 6px; margin-top: 8px; }
+  .switch button { border: 1px solid #dce7e3; background: #edf3f0; color: var(--ink); border-radius: 8px; padding: 5px 9px; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .switch button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+</style>
+</head>
+<body data-state="live">
+
+<header class="top">
+  <div class="brand"><span class="brand-mark" aria-hidden="true"><span></span></span>Go Meet</div>
+  <div class="me">
+    <span class="avatar" aria-hidden="true">T</span>
+    <span class="name">test</span>
+    <button class="ghost" type="button">Đăng xuất</button>
+  </div>
+</header>
+
+<main>
+  <div class="inner">
+    <p class="sr-only">Tối đa 1.000 người mỗi phòng. Không giới hạn thời gian cuộc họp.</p>
+    <div class="sub" aria-hidden="true">
+      <span class="lang fact" id="tLang" style="--c: var(--en)"></span>
+      <p id="tText" style="--c: var(--en)">Tối đa 1.000 người mỗi phòng</p>
+    </div>
+    <h1>Chào test, bắt đầu cuộc họp nào!</h1>
+    <form class="command" id="command" novalidate>
+      <label for="cmd">Tên cuộc họp, hoặc dán mã phòng để vào</label>
+      <div class="field">
+        <input id="cmd" name="cmd" autocomplete="off" maxlength="120" placeholder="Họp tuần với đối tác" />
+        <button class="go" id="go" type="submit">Tạo cuộc họp</button>
+      </div>
+      <p class="hint" id="hint">Mã phòng có dạng <b>hpq-tqzm-781</b>. Dán cả đường link cũng được.</p>
+    </form>
+  </div>
+</main>
+
+<div class="dock">
+  <div class="live">
+    <span class="pulse" aria-hidden="true"></span>
+    <p class="live-text"><b>ff</b> <span><em>đang diễn ra</em>, bắt đầu 14:05</span></p>
+    <div class="people" aria-label="3 người trong phòng">
+      <span style="background: var(--en)">T</span>
+      <span style="background: var(--zh)">李</span>
+      <span style="background: var(--vi)">H</span>
+    </div>
+    <button class="icon-btn" id="copy" type="button" aria-label="Sao chép liên kết" title="Sao chép liên kết">
+      <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7-7l-1.7 1.7"/><path d="M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7 7l1.7-1.7"/></svg>
+    </button>
+    <button class="btn-join" type="button">Vào lại phòng</button>
+  </div>
+  <div class="intro">
+    AI phiên dịch trực tiếp giữa
+    <span class="lang" style="--c: var(--vi)"><i></i>Việt</span>
+    <span class="lang" style="--c: var(--zh)"><i></i>中文</span>
+    <span class="lang" style="--c: var(--en)"><i></i>English</span>
+    <span class="lang" style="--c: var(--ja)"><i></i>日本語</span>
+  </div>
+</div>
+
+<aside class="note"><b>Mockup v4.</b> Toàn màn hình, không khung. Dán mã <b>hpq-tqzm-781</b> để thấy nút đổi sang Vào phòng.
+  <div class="switch" role="group" aria-label="Trạng thái">
+    <button type="button" data-state="live" aria-pressed="true">Đang có họp</button>
+    <button type="button" data-state="empty" aria-pressed="false">Chưa có cuộc họp</button>
+  </div>
+</aside>
+
+<script>
+  // Dòng chạy chữ: lần lượt hai thông tin về phòng họp, gõ từng chữ
+  const svg = (d) => `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">${d}</svg>`;
+  const lines = [
+    { icon: svg('<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>'), color: 'var(--en)', text: 'Tối đa 1.000 người mỗi phòng' },
+    { icon: svg('<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>'), color: 'var(--ok)', text: 'Không giới hạn thời gian cuộc họp' },
+  ];
+  const tLang = document.getElementById('tLang');
+  const tText = document.getElementById('tText');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let idx = 0;
+  function show(i) {
+    const l = lines[i];
+    tLang.style.setProperty('--c', l.color);
+    tLang.innerHTML = l.icon;
+    tText.style.setProperty('--c', l.color);
+    if (reduce) { tText.textContent = l.text; return; }
+    const chars = [...l.text];
+    let n = 0;
+    tText.textContent = '';
+    const t = setInterval(() => {
+      tText.textContent = chars.slice(0, ++n).join('');
+      if (n >= chars.length) clearInterval(t);
+    }, 45);
+  }
+  show(0);
+  setInterval(() => { idx = (idx + 1) % lines.length; show(idx); }, 4400);
+
+  // Một ô cho cả tạo và vào phòng
+  const cmd = document.getElementById('cmd');
+  const go = document.getElementById('go');
+  const hint = document.getElementById('hint');
+  const codeRe = /^[a-z]{3}-[a-z]{4}-\d{3}$/i;
+  cmd.addEventListener('input', () => {
+    const raw = cmd.value.trim();
+    const code = raw.split('/').pop();
+    const isCode = codeRe.test(code);
+    go.textContent = isCode ? 'Vào phòng' : 'Tạo cuộc họp';
+    go.classList.toggle('join', isCode);
+    hint.innerHTML = isCode
+      ? `Sẽ vào phòng <b>${code.toLowerCase()}</b>.`
+      : raw
+        ? `Sẽ tạo cuộc họp <b>${raw.replace(/</g, '&lt;')}</b> và mở phòng cho bạn.`
+        : 'Mã phòng có dạng <b>hpq-tqzm-781</b>. Dán cả đường link cũng được.';
+  });
+  document.getElementById('command').addEventListener('submit', (e) => {
+    e.preventDefault();
+    if (!cmd.value.trim()) { hint.innerHTML = '<b>Nhập tên cuộc họp</b> hoặc dán mã phòng để tiếp tục.'; cmd.focus(); }
+  });
+
+  // Sao chép link
+  const copy = document.getElementById('copy');
+  copy.addEventListener('click', () => {
+    copy.classList.add('done');
+    copy.setAttribute('aria-label', 'Đã sao chép');
+    setTimeout(() => { copy.classList.remove('done'); copy.setAttribute('aria-label', 'Sao chép liên kết'); }, 1800);
+  });
+
+  // Chuyển trạng thái mockup
+  document.querySelectorAll('.switch button').forEach((b) => {
+    b.addEventListener('click', () => {
+      document.body.dataset.state = b.dataset.state;
+      document.querySelectorAll('.switch button').forEach((x) => x.setAttribute('aria-pressed', String(x === b)));
+    });
+  });
+</script>
+</body>
+</html>

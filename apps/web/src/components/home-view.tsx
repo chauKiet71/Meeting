@@ -1,27 +1,77 @@
 'use client';
 
 import { createRoomSchema, roomCodeSchema, type RoomDto, type UserDto } from '@gg-meet/shared';
-import { Avatar, Brand, Button, cn } from '@gg-meet/ui-web';
-import { Check, Link2, Plus, Video } from 'lucide-react';
+import { Avatar, Brand, cn } from '@gg-meet/ui-web';
+import { Check, Clock, Link2, LogIn, Plus, Users, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useState, type FormEvent } from 'react';
+import { SiteFooter } from '@/components/site-footer';
 import { api, errorMessage, goToLogin, isUnauthorized } from '@/lib/api';
 
-const inputRow =
-  'flex h-[52px] min-w-0 flex-1 overflow-hidden rounded-[14px] border-[1.5px] border-paper-2 bg-white focus-within:border-ink';
-const inputClass = 'min-w-0 flex-1 bg-transparent px-4 text-ink outline-none placeholder:text-[#8aa29e]';
+/** Hai thông tin về phòng họp, chạy lần lượt phía trên lời chào */
+const FACTS: { icon: LucideIcon; color: string; text: string }[] = [
+  { icon: Users, color: 'var(--color-lang-en)', text: 'Tối đa 1.000 người mỗi phòng' },
+  { icon: Clock, color: 'var(--color-ok)', text: 'Không giới hạn thời gian cuộc họp' },
+];
 
-function createdLabel(room: RoomDto) {
-  const d = new Date(room.createdAt);
-  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
-  const date = d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit' });
-  return `${room.status === 'ENDED' ? 'Đã kết thúc' : 'Tạo lúc'} ${time}, ${date}`;
+const LANGS = [
+  { label: 'Việt', color: 'var(--color-lang-vi)', zh: false },
+  { label: '中文', color: 'var(--color-lang-zh)', zh: true },
+  { label: 'English', color: 'var(--color-lang-en)', zh: false },
+  { label: '日本語', color: 'var(--color-lang-ja)', zh: true },
+];
+
+/** Lấy mã phòng nếu người dùng nhập mã hoặc dán cả link cuộc họp */
+function parseCode(raw: string) {
+  const parsed = roomCodeSchema.safeParse(raw.trim().split('/').pop() ?? '');
+  return parsed.success ? parsed.data : null;
 }
 
-/** Cuộc họp đang diễn ra lên đầu, các phòng còn lại giữ nguyên thứ tự */
-function sortRooms(rooms: RoomDto[]) {
-  return [...rooms].sort((a, b) => Number(b.status === 'LIVE') - Number(a.status === 'LIVE'));
+function startedAt(room: RoomDto) {
+  return new Date(room.createdAt).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+}
+
+/** Gõ từng chữ, xoay vòng các thông tin; không chạy hiệu ứng khi người dùng chọn giảm chuyển động */
+function FactTicker() {
+  const [index, setIndex] = useState(0);
+  const [shown, setShown] = useState(FACTS[0]!.text);
+
+  useEffect(() => {
+    const text = FACTS[index]!.text;
+    let typing: ReturnType<typeof setInterval> | undefined;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setShown(text);
+    } else {
+      const chars = [...text];
+      let n = 0;
+      setShown('');
+      typing = setInterval(() => {
+        n += 1;
+        setShown(chars.slice(0, n).join(''));
+        if (n >= chars.length) clearInterval(typing);
+      }, 45);
+    }
+    const next = setTimeout(() => setIndex((i) => (i + 1) % FACTS.length), 4400);
+    return () => {
+      clearTimeout(next);
+      clearInterval(typing);
+    };
+  }, [index]);
+
+  const fact = FACTS[index]!;
+  const Icon = fact.icon;
+  return (
+    <>
+      <p className="sr-only">{FACTS.map((f) => f.text).join('. ')}.</p>
+      <div aria-hidden className="flex min-h-7 items-center justify-center gap-2.5" style={{ color: fact.color }}>
+        <span className="grid size-[26px] shrink-0 place-items-center rounded-[7px] bg-ink-3">
+          <Icon size={16} strokeWidth={2.2} />
+        </span>
+        <p className="min-w-0 truncate text-[15.5px] font-medium">{shown}</p>
+      </div>
+    </>
+  );
 }
 
 /** Trạng thái đăng nhập lấy sẵn trên server (app/page.tsx) để render đúng ngay lần đầu */
@@ -38,10 +88,11 @@ export function HomeView({ initial }: { initial?: HomeInitial }) {
   /** Khách chưa đăng nhập vẫn xem được trang chủ; các thao tác sẽ dẫn tới /login */
   const [guest, setGuest] = useState(initial ? !initial.user : false);
   const [rooms, setRooms] = useState<RoomDto[] | null>(initial?.rooms ?? null);
-  const [createError, setCreateError] = useState<string | null>(null);
-  const [joinError, setJoinError] = useState<string | null>(null);
+  const [value, setValue] = useState('');
+  const [error, setError] = useState<string | null>(null);
   const [creating, setCreating] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
+  const [showAllLive, setShowAllLive] = useState(false);
 
   useEffect(() => {
     if (initial) {
@@ -65,13 +116,29 @@ export function HomeView({ initial }: { initial?: HomeInitial }) {
   // eslint-disable-next-line react-hooks/exhaustive-deps -- chỉ chạy một lần khi mở trang
   }, []);
 
-  async function onCreate(e: FormEvent<HTMLFormElement>) {
+  /** Một ô cho cả hai việc: nhận ra mã phòng (hoặc link) thì vào phòng, còn lại là tên cuộc họp mới */
+  const code = parseCode(value);
+  const title = value.trim();
+  /** Cuộc họp đang diễn ra, mới nhất trước; mặc định chỉ hiện một để trang giữ một trọng tâm */
+  const liveRooms = (rooms ?? [])
+    .filter((r) => r.status === 'LIVE')
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const visibleRooms = showAllLive ? liveRooms : liveRooms.slice(0, 1);
+  const hiddenCount = liveRooms.length - visibleRooms.length;
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    if (code) {
+      setError(null);
+      // Chưa đăng nhập: đăng nhập xong vào thẳng phòng này
+      if (guest) return goToLogin(`/r/${code}`);
+      return router.push(`/r/${code}`);
+    }
     // Chưa đăng nhập: chuyển tới trang đăng nhập, xong quay lại trang chủ để tạo
     if (guest) return goToLogin('/');
-    const parsed = createRoomSchema.safeParse(Object.fromEntries(new FormData(e.currentTarget)));
-    if (!parsed.success) return setCreateError(parsed.error.issues[0]?.message ?? 'Nhập tên cuộc họp');
-    setCreateError(null);
+    const parsed = createRoomSchema.safeParse({ title: value });
+    if (!parsed.success) return setError(parsed.error.issues[0]?.message ?? 'Nhập tên cuộc họp');
+    setError(null);
     setCreating(true);
     try {
       const room = await api.rooms.create(parsed.data);
@@ -79,27 +146,15 @@ export function HomeView({ initial }: { initial?: HomeInitial }) {
     } catch (err) {
       // Bấm trước khi trang kịp biết là khách, hoặc phiên vừa hết hạn
       if (isUnauthorized(err)) return goToLogin('/');
-      setCreateError(errorMessage(err));
+      setError(errorMessage(err));
       setCreating(false);
     }
   }
 
-  function onJoin(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const raw = String(new FormData(e.currentTarget).get('code') ?? '');
-    // Cho phép dán cả đường link cuộc họp
-    const parsed = roomCodeSchema.safeParse(raw.split('/').pop() ?? '');
-    if (!parsed.success) return setJoinError(parsed.error.issues[0]?.message ?? 'Mã không hợp lệ');
-    setJoinError(null);
-    // Chưa đăng nhập: đăng nhập xong vào thẳng phòng này
-    if (guest) return goToLogin(`/r/${parsed.data}`);
-    router.push(`/r/${parsed.data}`);
-  }
-
-  async function copyLink(code: string) {
-    await navigator.clipboard.writeText(`${window.location.origin}/r/${code}`);
-    setCopied(code);
-    setTimeout(() => setCopied((c) => (c === code ? null : c)), 2000);
+  async function copyLink(roomCode: string) {
+    await navigator.clipboard.writeText(`${window.location.origin}/r/${roomCode}`);
+    setCopied(roomCode);
+    setTimeout(() => setCopied((c) => (c === roomCode ? null : c)), 2000);
   }
 
   async function logout() {
@@ -107,152 +162,173 @@ export function HomeView({ initial }: { initial?: HomeInitial }) {
     window.location.assign('/');
   }
 
+  const pad = 'px-5 sm:px-[clamp(20px,6vw,96px)]';
+  const strong = 'font-semibold text-paper';
+
   return (
-    <div className="flex min-h-dvh flex-col bg-paper text-ink">
-      <header className="flex items-center justify-between border-b border-paper-2 px-5 py-4 sm:px-10">
-        <Brand tone="light" />
+    <div className="flex min-h-dvh flex-col bg-ink text-paper">
+      <header className={cn('flex items-center justify-between border-b border-line py-5', pad)}>
+        <Brand tone="dark" />
         {me && (
-          <div className="flex items-center gap-3 text-sm font-semibold">
-            <Avatar name={me.displayName} seed={me.id} />
+          <div className="flex items-center gap-3 text-sm font-semibold text-mist">
+            <Avatar name={me.displayName} seed={me.id} size={30} />
             <span className="hidden sm:inline">{me.displayName}</span>
-            <Button variant="outline" size="sm" onClick={logout}>
+            <button type="button" onClick={logout} className="rounded-lg px-2 py-1.5 hover:text-paper">
               Đăng xuất
-            </Button>
+            </button>
           </div>
         )}
         {guest && (
           <div className="flex items-center gap-2 text-sm font-semibold">
-            <Link href="/login" className="rounded-lg px-3.5 py-2 hover:bg-paper-2">
+            <Link href="/login" className="rounded-lg px-3.5 py-2 text-mist hover:text-paper">
               Đăng nhập
             </Link>
-            <Link href="/register" className="rounded-lg bg-ink px-3.5 py-2 text-paper hover:bg-ink-3">
+            <Link href="/register" className="rounded-lg bg-paper px-3.5 py-2 text-ink hover:bg-white">
               Tạo tài khoản
             </Link>
           </div>
         )}
       </header>
 
-      <main className="mx-auto grid w-full max-w-[1240px] gap-12 px-5 py-10 sm:px-10 sm:py-14 xl:grid-cols-[1.1fr_1fr] xl:gap-14">
-        <section>
-          <h1 className="max-w-[14ch] text-[clamp(32px,4vw,44px)] leading-[1.16] font-extrabold tracking-[-0.03em]">
+      <main className={cn('flex flex-1 flex-col justify-center py-6', pad)}>
+        <div className="mx-auto w-full max-w-[720px] text-center">
+          <FactTicker />
+          <h1 className="mx-auto mt-4 max-w-[16ch] text-[clamp(30px,4vw,52px)] leading-[1.1] font-extrabold tracking-[-0.03em] text-balance break-words">
             {me ? `Chào ${me.displayName}, bắt đầu cuộc họp nào!` : 'Bắt đầu cuộc họp nào!'}
           </h1>
-          <p className="mt-3 max-w-[44ch] text-[16.5px] text-muted-ink">
-            Tạo cuộc họp mới rồi gửi link cho mọi người, hoặc nhập mã để vào phòng có sẵn.
-          </p>
 
-          <form onSubmit={onCreate} className="mt-8" noValidate>
-            <label htmlFor="title" className="mb-1.5 block text-[13.5px] font-semibold">
-              Cuộc họp mới
+          <form onSubmit={onSubmit} className="mt-[clamp(32px,5vh,48px)]" noValidate>
+            <label htmlFor="cmd" className="block text-sm font-semibold text-mist">
+              Tên cuộc họp, hoặc dán mã phòng để vào
             </label>
-            <div className="flex flex-wrap gap-3">
-              <div className={inputRow}>
-                <input id="title" name="title" placeholder="Tên cuộc họp" className={inputClass} maxLength={120} />
-              </div>
-              <Button type="submit" size="lg" disabled={creating}>
-                <Plus size={20} aria-hidden />
-                {creating ? 'Đang tạo…' : 'Tạo cuộc họp'}
-              </Button>
-            </div>
-            {createError && <p className="mt-2 text-sm text-danger">{createError}</p>}
-          </form>
-
-          <form onSubmit={onJoin} className="mt-6" noValidate>
-            <label htmlFor="code" className="mb-1.5 block text-[13.5px] font-semibold">
-              Vào bằng mã
-            </label>
-            <div className={inputRow}>
-              <input id="code" name="code" placeholder="Ví dụ hpq-tqzm-781" className={inputClass} autoComplete="off" />
-              <button type="submit" className="px-[18px] font-semibold whitespace-nowrap text-ink">
-                Vào phòng
+            {/* Màn rộng: gạch chân cả hàng; màn hẹp: nút xuống dòng, gạch chân chỉ dưới ô nhập */}
+            <div className="flex flex-wrap items-end gap-x-4 sm:flex-nowrap sm:border-b-2 sm:border-line sm:focus-within:border-lang-vi">
+              <input
+                id="cmd"
+                name="cmd"
+                value={value}
+                onChange={(e) => {
+                  setValue(e.target.value);
+                  setError(null);
+                }}
+                placeholder="Họp tuần với đối tác"
+                autoComplete="off"
+                aria-invalid={!!error}
+                aria-describedby="cmd-hint"
+                className="h-[60px] min-w-0 flex-1 basis-full border-b-2 border-line bg-transparent text-left text-[clamp(19px,2vw,24px)] font-semibold tracking-[-0.02em] caret-lang-vi outline-none placeholder:text-[#4f7a78] focus:border-lang-vi sm:basis-auto sm:border-b-0"
+              />
+              <button
+                type="submit"
+                disabled={creating}
+                className={cn(
+                  'mt-1 inline-flex h-11 w-full shrink-0 items-center justify-center gap-2 rounded-full px-5 text-[15px] font-bold whitespace-nowrap text-ink transition-colors disabled:opacity-60 sm:mt-0 sm:mb-2.5 sm:w-auto',
+                  code ? 'bg-lang-vi hover:brightness-95' : 'bg-paper hover:bg-white',
+                )}
+              >
+                {code ? <LogIn size={18} aria-hidden /> : <Plus size={18} aria-hidden />}
+                {code ? 'Vào phòng' : creating ? 'Đang tạo…' : 'Tạo cuộc họp'}
               </button>
             </div>
-            {joinError && <p className="mt-2 text-sm text-danger">{joinError}</p>}
+            <p
+              id="cmd-hint"
+              role={error ? 'alert' : undefined}
+              className={cn('mt-3.5 text-sm break-words', error ? 'text-danger' : 'text-mist')}
+            >
+              {error ??
+                (code ? (
+                  <>
+                    Sẽ vào phòng <b className={strong}>{code}</b>.
+                  </>
+                ) : title ? (
+                  <>
+                    Sẽ tạo cuộc họp <b className={strong}>{title}</b> và mở phòng cho bạn.
+                  </>
+                ) : (
+                  <>
+                    Mã phòng có dạng <b className={strong}>hpq-tqzm-rbx</b>. Dán cả đường link cũng được.
+                  </>
+                ))}
+            </p>
           </form>
-        </section>
+        </div>
+      </main>
 
-        <section aria-labelledby="recent">
-          <h2 id="recent" className="mb-3 text-[15px] font-bold">
-            Cuộc họp gần đây
-          </h2>
-          {guest && (
-            <p className="border-y border-paper-2 py-6 text-muted-ink">
-              <Link href="/login" className="font-semibold text-ink underline underline-offset-[3px]">
-                Đăng nhập
-              </Link>{' '}
-              để xem các cuộc họp của bạn.
-            </p>
-          )}
-          {!guest && rooms === null && <p className="text-muted-ink">Đang tải…</p>}
-          {rooms?.length === 0 && (
-            <p className="border-y border-paper-2 py-6 text-muted-ink">
-              Chưa có cuộc họp nào. Tạo cuộc họp mới rồi gửi link cho mọi người.
-            </p>
-          )}
-          {rooms && rooms.length > 0 && (
-            <ul className="flex flex-col gap-2.5">
-              {sortRooms(rooms).map((room) => {
-                const live = room.status === 'LIVE';
+      <div className={cn('pb-6', pad)}>
+        {liveRooms.length > 0 ? (
+          <div className="mx-auto max-w-[720px]">
+            <ul className="flex max-h-[40dvh] flex-col gap-2.5 overflow-y-auto" aria-label="Cuộc họp đang diễn ra">
+              {visibleRooms.map((room) => {
+                const done = copied === room.code;
                 return (
                   <li
                     key={room.id}
-                    className={cn(
-                      'flex flex-wrap items-center gap-x-4 gap-y-3 rounded-2xl border-[1.5px] bg-white p-3.5 pr-4 transition-colors',
-                      live ? 'border-ok/40' : 'border-paper-2 hover:border-mist',
-                    )}
+                    className="flex flex-wrap items-center gap-3.5 rounded-2xl border border-ok/40 bg-ink-2 py-3 pr-3 pl-[18px]"
                   >
-                    <div
+                    <span className="relative flex size-2.5 shrink-0" aria-hidden>
+                      <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-60" />
+                      <span className="relative inline-flex size-2.5 rounded-full bg-ok" />
+                    </span>
+                    <p className="min-w-0 flex-[1_1_200px] text-[15px] break-words">
+                      <b className="font-bold">{room.title}</b>{' '}
+                      <span className="text-mist">
+                        <span className="font-semibold text-ok">đang diễn ra</span>, bắt đầu {startedAt(room)}
+                      </span>
+                    </p>
+                    <span className="hidden sm:inline-flex" title={`Chủ phòng: ${room.hostName}`}>
+                      <Avatar name={room.hostName} seed={room.hostId} size={28} />
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => copyLink(room.code)}
+                      title={done ? 'Đã sao chép' : 'Sao chép liên kết'}
+                      aria-label={done ? 'Đã sao chép' : 'Sao chép liên kết'}
                       className={cn(
-                        'grid size-11 shrink-0 place-items-center rounded-xl',
-                        live ? 'bg-ok/15 text-[#1f8a5a]' : 'bg-paper text-muted-ink',
+                        'grid size-10 shrink-0 place-items-center rounded-[10px] border transition-colors',
+                        done ? 'border-ok text-ok' : 'border-line hover:border-mist',
                       )}
                     >
-                      <Video size={20} aria-hidden />
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <h3 className="line-clamp-2 text-[15.5px] leading-snug font-semibold break-words sm:line-clamp-1" title={room.title}>
-                        {room.title}
-                      </h3>
-                      {live ? (
-                        <p className="mt-0.5 flex items-center gap-1.5 text-[13px] font-semibold text-[#1f8a5a]">
-                          <span className="relative flex size-2" aria-hidden>
-                            <span className="absolute inline-flex size-full animate-ping rounded-full bg-ok opacity-60" />
-                            <span className="relative inline-flex size-2 rounded-full bg-ok" />
-                          </span>
-                          Đang diễn ra
-                        </p>
-                      ) : (
-                        <p className="mt-0.5 text-[13px] text-muted-ink">{createdLabel(room)}</p>
-                      )}
-                    </div>
-                    <div className="ml-auto flex shrink-0 gap-2">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        className="w-9 px-0"
-                        onClick={() => copyLink(room.code)}
-                        title={copied === room.code ? 'Đã sao chép' : 'Sao chép liên kết'}
-                        aria-label={copied === room.code ? 'Đã sao chép' : 'Sao chép liên kết'}
-                      >
-                        {copied === room.code ? <Check size={16} aria-hidden /> : <Link2 size={17} className="-rotate-45" aria-hidden />}
-                      </Button>
-                      <Link
-                        href={`/r/${room.code}`}
-                        className={cn(
-                          'inline-flex h-9 items-center rounded-lg px-3.5 text-[13.5px] font-semibold',
-                          live ? 'bg-ink text-paper hover:bg-ink-3' : 'border-[1.5px] border-paper-2 bg-white hover:border-ink',
-                        )}
-                      >
-                        Tham gia
-                      </Link>
-                    </div>
+                      {done ? <Check size={16} aria-hidden /> : <Link2 size={17} className="-rotate-45" aria-hidden />}
+                    </button>
+                    <Link
+                      href={`/r/${room.code}`}
+                      className="inline-flex h-10 flex-1 items-center justify-center rounded-[10px] bg-ok px-[18px] text-[14.5px] font-bold whitespace-nowrap text-ink hover:brightness-110 sm:flex-none"
+                    >
+                      Vào lại phòng
+                    </Link>
                   </li>
                 );
               })}
             </ul>
-          )}
-        </section>
-      </main>
+            {(hiddenCount > 0 || showAllLive) && liveRooms.length > 1 && (
+              <button
+                type="button"
+                onClick={() => setShowAllLive((v) => !v)}
+                aria-expanded={showAllLive}
+                className="mx-auto mt-2.5 block rounded-lg px-3 py-1.5 text-[13.5px] font-semibold text-mist hover:text-paper"
+              >
+                {showAllLive ? 'Thu gọn' : `${hiddenCount} cuộc họp khác đang diễn ra`}
+              </button>
+            )}
+          </div>
+        ) : rooms !== null || guest ? (
+          <div className="flex flex-wrap items-center justify-center gap-2.5 text-sm text-mist">
+            AI phiên dịch trực tiếp giữa
+            {LANGS.map((l) => (
+              <span
+                key={l.label}
+                className={cn(
+                  'inline-flex items-center gap-1.5 rounded-[7px] bg-ink-3 px-2 py-1 text-[12.5px] font-bold text-paper',
+                  l.zh && 'font-zh',
+                )}
+              >
+                <span className="size-2 rounded-full" style={{ background: l.color }} aria-hidden />
+                {l.label}
+              </span>
+            ))}
+          </div>
+        ) : null}
+      </div>
+      <SiteFooter />
     </div>
   );
 }

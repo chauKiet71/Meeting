@@ -40,8 +40,6 @@ export const LANGUAGE_CODES = Object.keys(LANGUAGES) as [LanguageCode, ...Langua
 export const LANGUAGE_PAIRS: ReadonlyArray<readonly [LanguageCode, LanguageCode]> = [
   ['zh', 'vi'],
   ['en', 'vi'],
-  ['en', 'zh'],
-  ['ja', 'vi'],
 ];
 
 const CJK_RE = /[\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff\uf900-\ufaff]/;

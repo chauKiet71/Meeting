@@ -10,7 +10,7 @@ export function Brand({ tone = 'dark', className }: { tone?: 'dark' | 'light'; c
       >
         <span className={cn('size-3 rounded-full', tone === 'dark' ? 'bg-ink' : 'bg-paper')} />
       </span>
-      Song Ngữ Meet
+      Go Meet
     </span>
   );
 }

@@ -18,7 +18,7 @@ const notoSc = Noto_Sans_SC({
 });
 
 export const metadata: Metadata = {
-  title: { default: 'Song Ngữ Meet', template: '%s – Song Ngữ Meet' },
+  title: { default: 'Go Meet', template: '%s – Go Meet' },
   description: 'Họp trực tuyến tối đa 1000 người, có AI phiên dịch',
 };
 

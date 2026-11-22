@@ -11,6 +11,7 @@ import {
   useRoomTranslation,
   useTranslationFeed,
   useRoomChatTranslation,
+  useTranslationPaused,
 } from '@gg-meet/meeting-core';
 import { cn, InterpreterBar, Tabs, type InterpreterLine } from '@gg-meet/ui-web';
 import { useParticipants, useRoomContext } from '@livekit/components-react';
@@ -25,6 +26,7 @@ import { ControlBar } from './control-bar';
 import { PeoplePanel } from './people-panel';
 import { PermissionsPanel } from './permissions-panel';
 import { TranslationPanel } from './translation-panel';
+import { useTranslationQuota } from './use-translation-quota';
 import { VideoGrid } from './video-grid';
 
 export type PanelTab = 'chat' | 'people' | 'ai' | 'perm';
@@ -87,6 +89,9 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
   const [showSource, setShowSource] = useState(true);
   const { notify, toast } = useToast();
   useRoomNotifications(notify, privileged);
+  const translationPaused = useTranslationPaused();
+  // Đặt ở đây (không trong bảng phiên dịch) để vẫn báo "còn 1 phút" khi đang mở tab khác
+  const translationQuota = useTranslationQuota(code, privileged, translation !== null, notify);
   const lobby = useLobbyRequests(api, code, privileged);
   const [tab, setTab] = useState<PanelTab>('chat');
   const [panelOpen, setPanelOpen] = useState(false); // chỉ dùng trên điện thoại
@@ -199,6 +204,8 @@ export function MeetingLayout({ code, title }: { code: string; title: string }) 
               showSource={showSource}
               onShowSourceChange={setShowSource}
               notify={notify}
+              quota={translationQuota}
+              paused={translationPaused}
             />
           )}
           {activeTab === 'perm' && <PermissionsPanel code={code} notify={notify} />}

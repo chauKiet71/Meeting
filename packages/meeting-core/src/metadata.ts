@@ -33,6 +33,11 @@ export function parseTranslation(metadata: string | undefined): TranslationConfi
   return safeParse<RoomMetadata>(metadata).translation ?? null;
 }
 
+/** AI phiên dịch bị dừng vì chủ phòng hết thời gian dùng */
+export function parseTranslationPaused(metadata: string | undefined): boolean {
+  return safeParse<RoomMetadata>(metadata).translationPaused === true;
+}
+
 /** Cấu hình dịch tin nhắn chat, null nếu đang tắt */
 export function parseChatTranslation(metadata: string | undefined): ChatTranslationConfig | null {
   return safeParse<RoomMetadata>(metadata).chatTranslation ?? null;

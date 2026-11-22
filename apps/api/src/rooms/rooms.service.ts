@@ -1,4 +1,15 @@
-import { BadRequestException, ConflictException, ForbiddenException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  ForbiddenException,
+  HttpException,
+  HttpStatus,
+  Injectable,
+  Logger,
+  NotFoundException,
+  type OnModuleDestroy,
+  type OnModuleInit,
+} from '@nestjs/common';
 import {
   isPrivileged,
   type CreateRoomInput,
@@ -15,6 +26,7 @@ import {
   type UpdateTranslationData,
   type ChatTranslationConfig,
   type UpdateChatTranslationData,
+  type TranslationQuotaDto,
 } from '@gg-meet/shared';
 import { randomInt } from 'node:crypto';
 import { Prisma, type Room, type RoomMember, type TranslationSession, type User } from '../generated/prisma/client';
@@ -22,6 +34,10 @@ import { AppConfig } from '../config';
 import { LivekitService } from '../livekit/livekit.service';
 import { LobbyService } from './lobby.service';
 import { PrismaService } from '../prisma/prisma.service';
+import { isQuotaExhausted, TranslationQuotaService, unbilledSec } from './translation-quota.service';
+
+/** Bao lâu trừ thời gian AI phiên dịch một lần (giây lố tối đa khi hết hạn mức) */
+const BILLING_EVERY_MS = 15_000;
 
 const LETTERS = 'abcdefghijkmnopqrstuvwxyz'; // bỏ "l" cho dễ đọc
 const randomLetters = (n: number) => Array.from({ length: n }, () => LETTERS[randomInt(LETTERS.length)]).join('');
@@ -62,13 +78,77 @@ const toRoomDto = (r: Room & { host: User }): RoomDto => ({
 });
 
 @Injectable()
-export class RoomsService {
+export class RoomsService implements OnModuleInit, OnModuleDestroy {
+  private readonly log = new Logger(RoomsService.name);
+  private billingTimer?: NodeJS.Timeout;
+  private billing = false;
+
   constructor(
     private readonly prisma: PrismaService,
     private readonly livekit: LivekitService,
     private readonly lobby: LobbyService,
     private readonly config: AppConfig,
+    private readonly quota: TranslationQuotaService,
   ) {}
+
+  onModuleInit() {
+    this.billingTimer = setInterval(() => void this.billTranslation(), BILLING_EVERY_MS);
+    this.billingTimer.unref();
+  }
+
+  onModuleDestroy() {
+    clearInterval(this.billingTimer);
+  }
+
+  /** Trừ thời gian AI phiên dịch đang chạy, tắt phiên dịch ở phòng có chủ phòng đã hết thời gian */
+  private async billTranslation() {
+    if (this.billing) return;
+    this.billing = true;
+    try {
+      for (const code of await this.quota.billActive()) {
+        this.log.log(`Chủ phòng ${code} hết thời gian AI phiên dịch, tự tắt`);
+        await this.stopTranslation(code).catch((e) => this.log.warn(`Không tắt được phiên dịch ${code}: ${e}`));
+      }
+    } catch (e) {
+      this.log.warn(`Lỗi trừ thời gian AI phiên dịch: ${e}`);
+    } finally {
+      this.billing = false;
+    }
+  }
+
+  /** Tắt AI phiên dịch của phòng, trừ nốt thời gian chưa trừ */
+  private async endTranslationSessions(roomId: string) {
+    const now = new Date();
+    const active = await this.prisma.translationSession.findMany({ where: { roomId, endedAt: null } });
+    for (const s of active) await this.quota.bill(s, now);
+    await this.prisma.translationSession.updateMany({
+      where: { roomId, endedAt: null },
+      data: { endedAt: now, enabled: false },
+    });
+  }
+
+  private async stopTranslation(code: string) {
+    const room = await this.findByCode(code);
+    await this.endTranslationSessions(room.id);
+    await this.livekit.updateRoomMetadata(room.code, await this.metadataOf(room));
+    await this.livekit.removeInterpreter(room.code);
+  }
+
+  /** Thời gian AI phiên dịch của chủ phòng, tính cả phần đang chạy chưa trừ */
+  async translationQuota(code: string, userId: string): Promise<TranslationQuotaDto> {
+    const room = await this.findByCode(code);
+    await this.assertPrivileged(room.id, userId);
+    const active = await this.prisma.translationSession.findFirst({
+      where: { roomId: room.id, endedAt: null, enabled: true, billedUserId: room.hostId },
+    });
+    const host = room.host;
+    const usedSec = host.translationUsedSec + (active ? unbilledSec(active) : 0);
+    return {
+      limitSec: host.translationLimitSec,
+      usedSec: host.translationLimitSec === null ? usedSec : Math.min(usedSec, host.translationLimitSec),
+      hostEmail: userId === room.hostId ? host.email : null,
+    };
+  }
 
   async create(userId: string, input: CreateRoomInput): Promise<RoomDto> {
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -257,15 +337,20 @@ export class RoomsService {
   async setTranslation(code: string, userId: string, input: UpdateTranslationData): Promise<TranslationConfig | null> {
     const room = await this.findByCode(code);
     await this.assertPrivileged(room.id, userId);
+    // Thời gian tính cho chủ phòng, kể cả khi đồng chủ phòng là người bật
+    if (input.enabled && isQuotaExhausted(room.host)) {
+      throw new HttpException(
+        'Chủ phòng đã dùng hết thời gian AI phiên dịch. Gửi yêu cầu nâng cấp để dùng tiếp',
+        HttpStatus.PAYMENT_REQUIRED,
+      );
+    }
 
-    await this.prisma.translationSession.updateMany({
-      where: { roomId: room.id, endedAt: null },
-      data: { endedAt: new Date(), enabled: false },
-    });
+    await this.endTranslationSessions(room.id);
     const session = input.enabled
       ? await this.prisma.translationSession.create({
           data: {
             roomId: room.id,
+            billedUserId: room.hostId,
             languageA: input.languageA,
             languageB: input.languageB,
             voiceEnabled: input.voice,
@@ -310,11 +395,21 @@ export class RoomsService {
       where: { roomId: room.id, endedAt: null, enabled: true },
       orderBy: { startedAt: 'desc' },
     });
+    // Phòng từng bật phiên dịch mà chủ phòng hết thời gian thì báo cho mọi người là đang tạm dừng
+    let translationPaused = false;
+    if (!session && (await this.prisma.translationSession.count({ where: { roomId: room.id } }))) {
+      const host = await this.prisma.user.findUnique({
+        where: { id: room.hostId },
+        select: { translationLimitSec: true, translationUsedSec: true },
+      });
+      translationPaused = !!host && isQuotaExhausted(host);
+    }
     return {
       permissions: permissionsOf(room),
       locked: room.locked,
       translation: toTranslationConfig(session),
       chatTranslation: chatTranslationOf(room),
+      translationPaused,
     };
   }
 
@@ -417,6 +512,8 @@ export class RoomsService {
     // Đánh dấu kết thúc trước để không ai vào lại hay gửi tin trong lúc đang ngắt kết nối
     await this.prisma.room.update({ where: { id: room.id }, data: { status: 'ENDED', endedAt: new Date() } });
     this.lobby.endRoom(room.code);
+    // Trừ nốt thời gian phiên dịch trước khi xoá dữ liệu phòng
+    await this.endTranslationSessions(room.id);
     await this.livekit.removeInterpreter(room.code);
     await this.livekit.deleteRoom(room.code);
     await this.prisma.room.delete({ where: { id: room.id } });

@@ -1,4 +1,4 @@
-# Song Ngữ Meet
+# Go Meet
 
 Website họp trực tuyến tối đa 1000 người, có quyền chủ phòng và (giai đoạn 3) AI phiên dịch giọng nói.
 

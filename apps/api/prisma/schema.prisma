@@ -18,6 +18,10 @@ model User {
   passwordHash String
   displayName  String
   avatarUrl    String?
+  /// Hạn mức AI phiên dịch (giây). null = không giới hạn. Tài khoản mới có 5 phút dùng thử
+  translationLimitSec Int? @default(300)
+  /// Số giây AI phiên dịch đã dùng (tính cho chủ phòng)
+  translationUsedSec  Int  @default(0)
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -110,6 +114,10 @@ model TranslationSession {
   subtitles    Boolean      @default(true)
   /// Từ khoá của buổi họp (mã sản phẩm, tên riêng…): giúp nhận giọng nghe đúng, giữ nguyên khi dịch
   keywords     String[]     @default([])
+  /// Người bị trừ thời gian dùng (chủ phòng lúc bật)
+  billedUserId String?
+  /// Lần trừ thời gian gần nhất. null = chưa trừ lần nào (tính từ startedAt)
+  lastBilledAt DateTime?
   startedAt    DateTime     @default(now())
   endedAt      DateTime?
 

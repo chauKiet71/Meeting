@@ -142,6 +142,11 @@ export class RoomsController {
     return this.rooms.setTranslation(code, user.id, body);
   }
 
+  @Get(':code/translation/quota')
+  translationQuota(@RoomCode() code: string, @CurrentUser() user: AuthUser) {
+    return this.rooms.translationQuota(code, user.id);
+  }
+
   @Patch(':code/chat-translation')
   setChatTranslation(
     @RoomCode() code: string,

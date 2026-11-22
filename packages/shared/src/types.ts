@@ -130,6 +130,20 @@ export interface RoomMetadata {
   locked: boolean;
   translation: TranslationConfig | null;
   chatTranslation: ChatTranslationConfig | null;
+  /** true: AI phiên dịch bị dừng vì chủ phòng đã dùng hết thời gian */
+  translationPaused?: boolean;
+}
+
+/**
+ * Thời gian dùng AI phiên dịch của chủ phòng (GET /rooms/:code/translation/quota).
+ * Chỉ chủ phòng / đồng chủ phòng xem được.
+ */
+export interface TranslationQuotaDto {
+  /** null = không giới hạn */
+  limitSec: number | null;
+  usedSec: number;
+  /** Email chủ phòng, chỉ trả về khi người hỏi là chủ phòng (để gửi kèm yêu cầu nâng cấp) */
+  hostEmail: string | null;
 }
 
 /**
