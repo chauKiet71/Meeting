@@ -110,8 +110,8 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
             <Switch label="AI phiên dịch" checked={enabled} disabled={busy} onCheckedChange={(v) => apply({ enabled: v })} />
           </div>
 
-          <span className="mt-4 block text-[13px] font-semibold">Cặp ngôn ngữ</span>
-          <div role="radiogroup" aria-label="Cặp ngôn ngữ" className="mt-2 grid grid-cols-2 gap-2">
+          <span className="mt-4 block text-[13px] font-semibold">Chọn ngôn ngữ</span>
+          <div role="radiogroup" aria-label="Chọn ngôn ngữ" className="mt-2 grid grid-cols-2 gap-2">
             {LANGUAGE_PAIRS.map((p) => {
               const checked = p[0] === pair[0] && p[1] === pair[1];
               return (
@@ -139,10 +139,15 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
 
           <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
             <div className="flex-1">
-              <b className="block text-sm font-semibold">Đọc to bản dịch</b>
-              <small className="text-[12.5px] text-mist">Tắt thì chỉ hiện phụ đề</small>
+              <b className="block text-sm font-semibold">Dịch tin nhắn chat</b>
+              <small className="text-[12.5px] text-mist">Bản dịch hiện bên dưới mỗi tin nhắn, theo ngôn ngữ đã chọn ở trên</small>
             </div>
-            <Switch label="Đọc to bản dịch" checked={voice} disabled={busy} onCheckedChange={(v) => apply({ enabled, voice: v })} />
+            <Switch
+              label="Dịch tin nhắn chat"
+              checked={chatConfig !== null}
+              disabled={busy}
+              onCheckedChange={(v) => applyChat({ enabled: v })}
+            />
           </div>
 
           <form
@@ -180,15 +185,10 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
 
           <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
             <div className="flex-1">
-              <b className="block text-sm font-semibold">Dịch tin nhắn chat</b>
-              <small className="text-[12.5px] text-mist">Bản dịch hiện bên dưới mỗi tin nhắn, theo cặp ngôn ngữ ở trên</small>
+              <b className="block text-sm font-semibold">Đọc to bản dịch</b>
+              <small className="text-[12.5px] text-mist">Tắt thì chỉ hiện phụ đề</small>
             </div>
-            <Switch
-              label="Dịch tin nhắn chat"
-              checked={chatConfig !== null}
-              disabled={busy}
-              onCheckedChange={(v) => applyChat({ enabled: v })}
-            />
+            <Switch label="Đọc to bản dịch" checked={voice} disabled={busy} onCheckedChange={(v) => apply({ enabled, voice: v })} />
           </div>
         </>
       ) : (

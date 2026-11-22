@@ -44,6 +44,21 @@
         "3005"
       ],
       "port": 3005
+    },
+    {
+      "name": "web-5000",
+      "runtimeExecutable": "pnpm",
+      "runtimeArgs": [
+        "--filter",
+        "@gg-meet/web",
+        "exec",
+        "next",
+        "dev",
+        "--port",
+        "5000"
+      ],
+      "port": 5000,
+      "autoPort": false
     }
   ]
 }

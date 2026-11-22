@@ -167,7 +167,8 @@ export function ControlBar({ code, tab, privileged, isHost, onSelectTab, onToggl
           notify={notify}
         />
         {canShare && <ScreenShareButton code={code} notify={notify} />}
-        {!privileged && <HandButton code={code} notify={notify} />}
+        {/* Ai cũng giơ tay được, kể cả chủ phòng / đồng chủ phòng */}
+        <HandButton code={code} notify={notify} />
         <IconButton label="Mở chat và thành viên" className="md:hidden" onClick={onTogglePanel}>
           <MessageSquare size={20} aria-hidden />
         </IconButton>
