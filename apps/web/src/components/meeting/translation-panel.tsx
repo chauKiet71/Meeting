@@ -102,15 +102,7 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
     <div className="flex-1 overflow-y-auto px-4 py-3.5">
       {privileged ? (
         <>
-          <div className="flex items-center gap-3 border-b border-line pb-3">
-            <div className="flex-1">
-              <b className="block text-sm font-semibold">AI phiên dịch</b>
-              <small className="text-[12.5px] text-mist">{status ?? 'Dịch lời mỗi người sau khi nói xong'}</small>
-            </div>
-            <Switch label="AI phiên dịch" checked={enabled} disabled={busy} onCheckedChange={(v) => apply({ enabled: v })} />
-          </div>
-
-          <span className="mt-4 block text-[13px] font-semibold">Chọn ngôn ngữ</span>
+          <span className="block text-[13px] font-semibold">Chọn ngôn ngữ</span>
           <div role="radiogroup" aria-label="Chọn ngôn ngữ" className="mt-2 grid grid-cols-2 gap-2">
             {LANGUAGE_PAIRS.map((p) => {
               const checked = p[0] === pair[0] && p[1] === pair[1];
@@ -135,6 +127,14 @@ export function TranslationPanel({ code, privileged, config, chatConfig, interpr
                 </button>
               );
             })}
+          </div>
+
+          <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
+            <div className="flex-1">
+              <b className="block text-sm font-semibold">AI phiên dịch</b>
+              <small className="text-[12.5px] text-mist">{status ?? 'Dịch lời mỗi người sau khi nói xong'}</small>
+            </div>
+            <Switch label="AI phiên dịch" checked={enabled} disabled={busy} onCheckedChange={(v) => apply({ enabled: v })} />
           </div>
 
           <div className="mt-3 flex items-center gap-3 border-b border-line pb-3">
