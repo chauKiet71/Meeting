@@ -27,6 +27,11 @@ export class MailService {
           port: smtp.port,
           secure: smtp.secure,
           auth: smtp.user ? { user: smtp.user, pass: smtp.pass } : undefined,
+          // Mặc định nodemailer chờ tới 2 phút. Bị chặn SMTP (vd. Railway gói Trial) thì báo lỗi sớm
+          // để người dùng thấy "Không gửi được email" thay vì web hết thời gian chờ và trả 500
+          connectionTimeout: 10_000,
+          greetingTimeout: 10_000,
+          socketTimeout: 15_000,
         })
       : undefined;
   }
