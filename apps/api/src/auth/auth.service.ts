@@ -20,6 +20,7 @@ import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 
 import { AppConfig } from '../config';
 import type { User } from '../generated/prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
+import type { GoogleProfile } from './google-oauth.service';
 import { MailService } from './mail.service';
 
 const BCRYPT_ROUNDS = 10;
@@ -35,6 +36,12 @@ const RESET_RESEND_COOLDOWN_MS = 60_000;
 const INVALID_CODE = 'Mã không đúng hoặc đã hết hạn';
 const minutesFromNow = (m: number) => new Date(Date.now() + m * 60_000);
 const sha256 = (s: string) => createHash('sha256').update(s).digest('hex');
+
+/** Tên hiển thị 2–60 ký tự như lúc đăng ký; Google không có tên thì lấy phần trước @ của email */
+function googleDisplayName({ name, email }: GoogleProfile): string {
+  const n = (name?.trim() || email.split('@')[0] || 'Người dùng Google').slice(0, 60);
+  return n.length >= 2 ? n : `${n} Go Meet`;
+}
 
 export const toUserDto = (u: User): UserDto => ({
   id: u.id,
@@ -70,8 +77,36 @@ export class AuthService {
 
   async login(input: LoginInput): Promise<{ user: UserDto; token: string }> {
     const user = await this.prisma.user.findUnique({ where: { email: input.email } });
-    const ok = user && (await bcrypt.compare(input.password, user.passwordHash));
+    // Tài khoản chỉ dùng Google chưa có mật khẩu: báo chung một lỗi, không lộ cách tài khoản đăng ký
+    const ok = user?.passwordHash && (await bcrypt.compare(input.password, user.passwordHash));
     if (!user || !ok) throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+    return { user: toUserDto(user), token: await this.sign(user.id) };
+  }
+
+  /**
+   * Đăng nhập bằng Google: tìm theo googleId, chưa có thì liên kết với tài khoản cùng email
+   * (chỉ khi Google xác nhận email đã xác minh), không có nữa thì tạo tài khoản mới
+   */
+  async loginWithGoogle(profile: GoogleProfile): Promise<{ user: UserDto; token: string }> {
+    if (!profile.emailVerified) throw new UnauthorizedException('Email Google chưa được xác minh');
+
+    let user = await this.prisma.user.findUnique({ where: { googleId: profile.sub } });
+    if (!user) {
+      const byEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
+      user = byEmail
+        ? await this.prisma.user.update({
+            where: { id: byEmail.id },
+            data: { googleId: profile.sub, avatarUrl: byEmail.avatarUrl ?? profile.picture ?? null },
+          })
+        : await this.prisma.user.create({
+            data: {
+              email: profile.email,
+              googleId: profile.sub,
+              displayName: googleDisplayName(profile),
+              avatarUrl: profile.picture ?? null,
+            },
+          });
+    }
     return { user: toUserDto(user), token: await this.sign(user.id) };
   }
 

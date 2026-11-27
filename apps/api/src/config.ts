@@ -69,6 +69,19 @@ export class AppConfig {
       from: this.config.get<string>('MAIL_FROM') || (user ? `Go Meet <${user}>` : 'Go Meet <no-reply@localhost>'),
     };
   }
+  /**
+   * Đăng nhập bằng Google (OAuth). Thiếu CLIENT_ID/SECRET thì nút Google báo "chưa bật".
+   * redirectUri phải trùng đúng với "Authorized redirect URIs" trong Google Cloud Console
+   */
+  get google(): { clientId: string; clientSecret: string; redirectUri: string } | undefined {
+    const clientId = this.config.get<string>('GOOGLE_CLIENT_ID');
+    const clientSecret = this.config.get<string>('GOOGLE_CLIENT_SECRET');
+    if (!clientId || !clientSecret) return undefined;
+    const redirectUri =
+      this.config.get<string>('GOOGLE_REDIRECT_URI') ||
+      `${this.webOrigins[0]!.replace(/\/+$/, '')}/api/auth/google/callback`;
+    return { clientId, clientSecret, redirectUri };
+  }
   get livekit() {
     return {
       url: this.config.getOrThrow<string>('LIVEKIT_URL'),

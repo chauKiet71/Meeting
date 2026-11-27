@@ -15,7 +15,10 @@ datasource db {
 model User {
   id           String   @id @default(cuid())
   email        String   @unique
-  passwordHash String
+  /// null = tài khoản chỉ đăng nhập bằng Google (đặt mật khẩu sau qua "Quên mật khẩu")
+  passwordHash String?
+  /// "sub" của Google, có khi tài khoản đã liên kết đăng nhập Google
+  googleId     String?  @unique
   displayName  String
   avatarUrl    String?
   /// Hạn mức AI phiên dịch (giây). null = không giới hạn. Tài khoản mới có 5 phút dùng thử

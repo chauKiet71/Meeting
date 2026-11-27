@@ -1,6 +1,6 @@
 import type { Metadata } from 'next';
 import { Suspense } from 'react';
-import { ForgotPasswordForm } from '@/components/auth-forms';
+import { ForgotPasswordForm } from '@/components/forgot-password-form';
 
 export const metadata: Metadata = { title: 'Quên mật khẩu' };
 

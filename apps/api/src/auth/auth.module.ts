@@ -3,6 +3,7 @@ import { JwtModule } from '@nestjs/jwt';
 import { AppConfig } from '../config';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
+import { GoogleOAuthService } from './google-oauth.service';
 import { JwtAuthGuard } from './jwt-auth.guard';
 import { MailService } from './mail.service';
 
@@ -15,7 +16,7 @@ import { MailService } from './mail.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtAuthGuard, MailService],
+  providers: [AuthService, GoogleOAuthService, JwtAuthGuard, MailService],
   exports: [JwtAuthGuard, JwtModule],
 })
 export class AuthModule {}
