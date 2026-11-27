@@ -8,7 +8,7 @@ export default function SecurityPage() {
   return (
     <>
       <h1>Bảo mật</h1>
-      <p className="text-sm text-mist">Cập nhật ngày {POLICY_UPDATED}</p>
+      <p className="text-sm text-muted-ink">Cập nhật ngày {POLICY_UPDATED}</p>
 
       <p>Những cách Go Meet bảo vệ tài khoản và cuộc họp của bạn.</p>
 

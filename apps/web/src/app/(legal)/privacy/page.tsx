@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <>
       <h1>Chính sách quyền riêng tư</h1>
-      <p className="text-sm text-mist">Cập nhật ngày {POLICY_UPDATED}</p>
+      <p className="text-sm text-muted-ink">Cập nhật ngày {POLICY_UPDATED}</p>
 
       <p>
         Trang này cho biết Go Meet thu thập dữ liệu nào khi bạn dùng dịch vụ, dùng để làm gì, chia sẻ với ai và bạn có

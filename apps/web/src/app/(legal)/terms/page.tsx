@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <>
       <h1>Điều khoản sử dụng</h1>
-      <p className="text-sm text-mist">Cập nhật ngày {POLICY_UPDATED}</p>
+      <p className="text-sm text-muted-ink">Cập nhật ngày {POLICY_UPDATED}</p>
 
       <p>Khi tạo tài khoản hoặc tham gia cuộc họp trên Go Meet, bạn đồng ý với các điều khoản dưới đây.</p>
 
