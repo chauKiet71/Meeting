@@ -1,6 +1,9 @@
+# Ghi đè cấu hình trên giao diện Netlify: mail server không cần build gì cả
 [build]
+  command = "echo 'Mail server: khong can build'"
   publish = "public"
 
 [functions]
+  directory = "netlify/functions"
   node_bundler = "esbuild"
   external_node_modules = ["nodemailer"]
