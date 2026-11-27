@@ -48,6 +48,12 @@ export class AppConfig {
       reasoning: this.config.get<string>('DEEPINFRA_LLM_REASONING') ?? 'none',
     };
   }
+  /** Mail server riêng (Netlify, nhánh mail-server). Có cấu hình thì ưu tiên dùng thay cho SMTP */
+  get mailServer(): { url: string; key: string } | undefined {
+    const url = this.config.get<string>('MAIL_SERVER_URL');
+    const key = this.config.get<string>('MAIL_SERVER_KEY');
+    return url && key ? { url, key } : undefined;
+  }
   /** SMTP để gửi email (mã quên mật khẩu). Không đặt SMTP_HOST thì mã chỉ được in ra log của api */
   get smtp(): { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string } | undefined {
     const host = this.config.get<string>('SMTP_HOST');

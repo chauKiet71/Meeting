@@ -2,14 +2,23 @@ import { Injectable, Logger } from '@nestjs/common';
 import nodemailer, { type Transporter } from 'nodemailer';
 import { AppConfig } from '../config';
 
-/** Gửi email qua SMTP. Chưa cấu hình SMTP thì chỉ in nội dung ra log (tiện khi chạy local) */
+const MAIL_SERVER_TIMEOUT_MS = 15_000;
+
+/**
+ * Gửi email, theo thứ tự ưu tiên:
+ * 1. Mail server riêng trên Netlify (MAIL_SERVER_URL + MAIL_SERVER_KEY)
+ * 2. SMTP trực tiếp (SMTP_HOST…)
+ * 3. Không cấu hình gì: chỉ in mã ra log (tiện khi chạy local)
+ */
 @Injectable()
 export class MailService {
   private readonly logger = new Logger(MailService.name);
   private readonly transporter: Transporter | undefined;
   private readonly from: string;
+  private readonly mailServer: { url: string; key: string } | undefined;
 
   constructor(config: AppConfig) {
+    this.mailServer = config.mailServer;
     const smtp = config.smtp;
     this.from = smtp?.from ?? 'Go Meet <no-reply@localhost>';
     this.transporter = smtp
@@ -23,6 +32,8 @@ export class MailService {
   }
 
   async sendPasswordResetCode(to: string, code: string, ttlMinutes: number): Promise<void> {
+    if (this.mailServer) return this.sendViaMailServer(to, code, ttlMinutes);
+
     const subject = `Mã đặt lại mật khẩu Go Meet: ${code}`;
     const text = [
       'Bạn (hoặc ai đó) vừa yêu cầu đặt lại mật khẩu tài khoản Go Meet.',
@@ -46,5 +57,20 @@ export class MailService {
       return;
     }
     await this.transporter.sendMail({ from: this.from, to, subject, text, html });
+  }
+
+  /** Gọi mail server Netlify. Lỗi thì ném ra để AuthService báo "Không gửi được email" */
+  private async sendViaMailServer(to: string, code: string, ttlMinutes: number): Promise<void> {
+    const { url, key } = this.mailServer!;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` },
+      body: JSON.stringify({ to, code, ttlMinutes }),
+      signal: AbortSignal.timeout(MAIL_SERVER_TIMEOUT_MS),
+    });
+    if (!res.ok) {
+      const detail = await res.text().catch(() => '');
+      throw new Error(`Mail server trả về ${res.status}: ${detail.slice(0, 200)}`);
+    }
   }
 }
