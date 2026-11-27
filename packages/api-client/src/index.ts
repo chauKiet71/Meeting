@@ -1,12 +1,14 @@
 import type {
   ChatMessageDto,
   CreateRoomInput,
+  ForgotPasswordInput,
   JoinResult,
   LobbyRequestDto,
   LobbyStatusDto,
   LoginInput,
   MemberRole,
   RegisterInput,
+  ResetPasswordInput,
   RoomDto,
   RoomPermissions,
   SendMessageInput,
@@ -17,6 +19,7 @@ import type {
   UpdatePermissionsInput,
   UpdateTranslationInput,
   UserDto,
+  VerifyResetCodeInput,
 } from '@gg-meet/shared';
 
 export class ApiError extends Error {
@@ -71,6 +74,12 @@ export function createApiClient(baseUrl: string) {
       register: (input: RegisterInput) => request<UserDto>('/auth/register', { method: 'POST', body: input }),
       login: (input: LoginInput) => request<UserDto>('/auth/login', { method: 'POST', body: input }),
       logout: () => request<void>('/auth/logout', { method: 'POST' }),
+      forgotPassword: (input: ForgotPasswordInput) =>
+        request<void>('/auth/forgot-password', { method: 'POST', body: input }),
+      verifyResetCode: (input: VerifyResetCodeInput) =>
+        request<{ resetToken: string }>('/auth/verify-reset-code', { method: 'POST', body: input }),
+      resetPassword: (input: ResetPasswordInput) =>
+        request<UserDto>('/auth/reset-password', { method: 'POST', body: input }),
       me: () => request<UserDto>('/auth/me'),
     },
     rooms: {

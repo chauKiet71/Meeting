@@ -28,6 +28,27 @@ model User {
   hostedRooms Room[]        @relation("RoomHost")
   memberships RoomMember[]
   messages    ChatMessage[]
+  passwordResets PasswordReset[]
+}
+
+/// Yêu cầu quên mật khẩu: mã 6 số gửi qua email, nhập đúng thì được đặt mật khẩu mới
+model PasswordReset {
+  id         String    @id @default(cuid())
+  userId     String
+  /// sha256 của mã 6 số (không lưu mã gốc)
+  codeHash   String
+  /// Số lần nhập sai mã
+  attempts   Int       @default(0)
+  expiresAt  DateTime
+  /// sha256 của token cấp sau khi nhập đúng mã, dùng một lần để đặt mật khẩu mới
+  tokenHash  String?   @unique
+  verifiedAt DateTime?
+  usedAt     DateTime?
+  createdAt  DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
 }
 
 model Room {

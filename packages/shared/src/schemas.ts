@@ -16,6 +16,26 @@ export const loginSchema = z.object({
 });
 export type LoginInput = z.infer<typeof loginSchema>;
 
+const password = z.string().min(8, 'Mật khẩu cần ít nhất 8 ký tự').max(72, 'Mật khẩu tối đa 72 ký tự');
+
+/** Bước 1 quên mật khẩu: nhập email để nhận mã */
+export const forgotPasswordSchema = z.object({ email });
+export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;
+
+/** Bước 2: nhập mã 6 số đã gửi qua email */
+export const verifyResetCodeSchema = z.object({
+  email,
+  code: z.string().trim().regex(/^\d{6}$/, 'Mã gồm 6 chữ số'),
+});
+export type VerifyResetCodeInput = z.infer<typeof verifyResetCodeSchema>;
+
+/** Bước 3: đặt mật khẩu mới bằng resetToken nhận được ở bước 2 */
+export const resetPasswordSchema = z.object({
+  resetToken: z.string().min(1, 'Thiếu mã đặt lại, hãy làm lại từ đầu').max(200),
+  password,
+});
+export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;
+
 export const createRoomSchema = z.object({
   title: z.string().trim().min(1, 'Nhập tên cuộc họp').max(120, 'Tên cuộc họp tối đa 120 ký tự'),
 });

@@ -2,7 +2,7 @@ import { AUTH_COOKIE } from '@gg-meet/shared';
 import { NextResponse, type NextRequest } from 'next/server';
 import { FOOTER_LINKS } from '@/lib/site';
 
-const AUTH_PATHS = ['/login', '/register'];
+const AUTH_PATHS = ['/login', '/register', '/forgot-password'];
 /** Trang chính sách trong footer: ai cũng xem được, kể cả khi chưa đăng nhập */
 const POLICY_PATHS: string[] = FOOTER_LINKS.map((l) => l.href);
 

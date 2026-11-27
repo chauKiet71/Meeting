@@ -48,6 +48,21 @@ export class AppConfig {
       reasoning: this.config.get<string>('DEEPINFRA_LLM_REASONING') ?? 'none',
     };
   }
+  /** SMTP để gửi email (mã quên mật khẩu). Không đặt SMTP_HOST thì mã chỉ được in ra log của api */
+  get smtp(): { host: string; port: number; secure: boolean; user?: string; pass?: string; from: string } | undefined {
+    const host = this.config.get<string>('SMTP_HOST');
+    if (!host) return undefined;
+    const port = Number(this.config.get('SMTP_PORT') ?? 587);
+    const user = this.config.get<string>('SMTP_USER') || undefined;
+    return {
+      host,
+      port,
+      secure: this.config.get('SMTP_SECURE') ? this.config.get('SMTP_SECURE') === 'true' : port === 465,
+      user,
+      pass: this.config.get<string>('SMTP_PASS') || undefined,
+      from: this.config.get<string>('MAIL_FROM') || (user ? `Go Meet <${user}>` : 'Go Meet <no-reply@localhost>'),
+    };
+  }
   get livekit() {
     return {
       url: this.config.getOrThrow<string>('LIVEKIT_URL'),

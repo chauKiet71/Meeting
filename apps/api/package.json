@@ -30,6 +30,7 @@
     "cookie-parser": "^1.4.7",
     "dotenv": "^17.2.0",
     "livekit-server-sdk": "^2.20.1",
+    "nodemailer": "^10.6.1",
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.2"
   },
@@ -39,6 +40,7 @@
     "@types/cookie-parser": "^1.4.9",
     "@types/express": "^5.0.3",
     "@types/node": "^24.0.0",
+    "@types/nodemailer": "^8.0.2",
     "prisma": "7.10.1",
     "typescript": "5.9.3"
   }
