@@ -25,6 +25,10 @@ model User {
   translationLimitSec Int? @default(300)
   /// Số giây AI phiên dịch đã dùng (tính cho chủ phòng)
   translationUsedSec  Int  @default(0)
+  /// ADMIN vào được trang quản trị /admin. Cấp quyền: pnpm --filter @gg-meet/api admin <email>
+  role         UserRole @default(USER)
+  /// Bị quản trị viên khoá: không đăng nhập, không gọi được api nữa. null = đang hoạt động
+  disabledAt   DateTime?
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
 
@@ -155,6 +159,11 @@ enum RoomStatus {
   SCHEDULED
   LIVE
   ENDED
+}
+
+enum UserRole {
+  USER
+  ADMIN
 }
 
 enum MemberRole {

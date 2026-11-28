@@ -177,6 +177,11 @@ export function HomeView({ initial }: { initial?: HomeInitial }) {
         <Brand tone="light" />
         {me && (
           <div className="flex items-center gap-3 text-sm font-semibold text-muted-ink">
+            {me.role === 'ADMIN' && (
+              <Link href="/admin" className="rounded-lg px-2.5 py-1.5 hover:bg-paper hover:text-ink">
+                Quản trị
+              </Link>
+            )}
             <Avatar name={me.displayName} seed={me.id} size={30} />
             <span className="hidden sm:inline">{me.displayName}</span>
             <button type="button" onClick={logout} className="rounded-lg px-2.5 py-1.5 hover:bg-paper hover:text-ink">

@@ -230,6 +230,21 @@ export class LivekitService {
     });
   }
 
+  /**
+   * Số người đang kết nối trong từng phòng LiveKit (kể cả AI phiên dịch).
+   * Phòng không có trong kết quả = chưa ai kết nối. null = không hỏi được LiveKit
+   */
+  async onlineCounts(roomNames: string[]): Promise<Map<string, number> | null> {
+    if (!roomNames.length) return new Map();
+    try {
+      const rooms = await this.rooms.listRooms(roomNames);
+      return new Map(rooms.map((r) => [r.name, r.numParticipants]));
+    } catch (e) {
+      this.logger.warn(`Không lấy được danh sách phòng LiveKit: ${String(e)}`);
+      return null;
+    }
+  }
+
   async removeParticipant(roomName: string, identity: string): Promise<void> {
     try {
       await this.rooms.removeParticipant(roomName, identity);

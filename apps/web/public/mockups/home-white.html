@@ -1,0 +1,579 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Go Meet – 4 mockup trang chủ tone trắng</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700;800&family=Noto+Sans+SC:wght@500;700&display=swap" rel="stylesheet" />
+<style>
+  :root {
+    --ink: #0e2a2f;
+    --ink-soft: #2c4a4f;
+    --muted: #5d7471;
+    --faint: #8ea3a0;
+    --line: #e3eae8;
+    --line-2: #d3dedb;
+    --vi: #f2b544; --vi-text: #9a6400;
+    --zh: #ff7a6b; --zh-text: #c2412f;
+    --en: #8ab4ff; --en-text: #2f62c9;
+    --ja: #c9b8f0; --ja-text: #6b50b8;
+    --ok: #2fa86f; --ok-soft: #e7f6ee;
+    --danger: #d93b40;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; }
+  body { font-family: 'Be Vietnam Pro', 'Noto Sans SC', system-ui, sans-serif; color: var(--ink); background: #fff; -webkit-font-smoothing: antialiased; }
+  .zh { font-family: 'Noto Sans SC', 'Be Vietnam Pro', sans-serif; }
+  button, input { font: inherit; color: inherit; }
+  button { cursor: pointer; border: 0; background: none; }
+  a { color: inherit; text-decoration: none; }
+  svg { display: block; }
+  :focus-visible { outline: 2px solid var(--vi); outline-offset: 2px; }
+
+  /* ---------- Thanh chọn phiên bản (không thuộc thiết kế) ---------- */
+  .switcher {
+    position: fixed; left: 50%; bottom: 18px; transform: translateX(-50%); z-index: 100;
+    display: flex; gap: 4px; align-items: center; padding: 5px; border-radius: 999px;
+    background: rgba(14, 42, 47, .92); backdrop-filter: blur(10px); color: #edf3f0;
+    box-shadow: 0 10px 30px rgba(14, 42, 47, .25); font-size: 13px; font-weight: 600;
+  }
+  .switcher button { padding: 8px 14px; border-radius: 999px; color: #b8ccc8; white-space: nowrap; }
+  .switcher button[aria-pressed="true"] { background: #edf3f0; color: var(--ink); }
+  .switcher .sep { width: 1px; height: 20px; background: #2a5a62; margin: 0 4px; }
+
+  .version { display: none; min-height: 100dvh; }
+  .version.active { display: flex; flex-direction: column; }
+  body.guest .only-user { display: none !important; }
+  body:not(.guest) .only-guest { display: none !important; }
+
+  /* ---------- Thành phần chung ---------- */
+  .pad { padding-left: clamp(20px, 6vw, 96px); padding-right: clamp(20px, 6vw, 96px); }
+  .brand { display: flex; align-items: center; gap: 10px; font-size: 18px; font-weight: 700; letter-spacing: -.01em; }
+  .brand-mark { width: 30px; height: 30px; border-radius: 9px; display: grid; place-items: center; background: conic-gradient(from 200deg, #f2b544, #ff7a6b, #8ab4ff, #f2b544); }
+  .brand-mark::after { content: ''; width: 12px; height: 12px; border-radius: 50%; background: #fff; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 12px; font-weight: 700; flex-shrink: 0; }
+  .av-a { background: linear-gradient(135deg, #f2a03c, #e2694f); }
+  .av-b { background: linear-gradient(135deg, #5b8def, #7a5be0); }
+  .av-c { background: linear-gradient(135deg, #34b27b, #1f8a8a); }
+  .user { display: flex; align-items: center; gap: 12px; font-size: 14px; font-weight: 600; color: var(--muted); }
+  .guest-actions { display: flex; gap: 8px; font-size: 14px; font-weight: 600; }
+  .btn-ghost { padding: 8px 14px; border-radius: 10px; color: var(--muted); }
+  .btn-ghost:hover { color: var(--ink); background: #f2f5f4; }
+  .btn-dark { padding: 8px 14px; border-radius: 10px; background: var(--ink); color: #fff; }
+  .btn-dark:hover { background: #17393f; }
+  .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+  .live-dot { position: relative; width: 10px; height: 10px; flex-shrink: 0; }
+  .live-dot::before, .live-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: var(--ok); }
+  .live-dot::before { animation: ping 1.4s cubic-bezier(0, 0, .2, 1) infinite; opacity: .6; }
+  @keyframes ping { 75%, 100% { transform: scale(2.2); opacity: 0; } }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 4px 9px; border-radius: 7px; font-size: 12.5px; font-weight: 700; }
+  .hint b { color: var(--ink); font-weight: 600; }
+  .hint.err { color: var(--danger); }
+  footer.site { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 12px; padding-top: 20px; padding-bottom: 20px; font-size: 13px; color: var(--faint); border-top: 1px solid var(--line); }
+  footer.site nav { display: flex; gap: 20px; flex-wrap: wrap; }
+  footer.site a:hover { color: var(--ink); text-decoration: underline; text-underline-offset: 4px; }
+  .icon-btn { width: 40px; height: 40px; border-radius: 10px; border: 1px solid var(--line-2); display: grid; place-items: center; color: var(--ink-soft); flex-shrink: 0; transition: border-color .15s; }
+  .icon-btn:hover { border-color: var(--faint); }
+  .icon-btn.done { border-color: var(--ok); color: var(--ok); }
+  .btn-ok { height: 40px; padding: 0 18px; border-radius: 10px; background: var(--ok); color: #fff; font-size: 14.5px; font-weight: 700; display: inline-flex; align-items: center; white-space: nowrap; }
+  .btn-ok:hover { filter: brightness(1.05); }
+
+  /* ======================================================================
+     V1 · Tinh giản – giữ bố cục hiện tại, chuyển sang nền trắng tinh
+     ====================================================================== */
+  #v1 { background: #fff; }
+  #v1 header { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+  #v1 main { flex: 1; display: flex; flex-direction: column; justify-content: center; padding-top: 24px; padding-bottom: 24px; }
+  #v1 .wrap { max-width: 720px; width: 100%; margin: 0 auto; text-align: center; }
+  #v1 .ticker { display: flex; justify-content: center; align-items: center; gap: 10px; min-height: 28px; font-size: 15.5px; font-weight: 500; color: var(--en-text); }
+  #v1 .ticker .ic { width: 26px; height: 26px; border-radius: 7px; background: #eef3ff; display: grid; place-items: center; }
+  #v1 h1 { margin: 16px auto 0; max-width: 16ch; font-size: clamp(30px, 4vw, 52px); line-height: 1.1; font-weight: 800; letter-spacing: -.03em; text-wrap: balance; }
+  #v1 form { margin-top: clamp(32px, 5vh, 48px); }
+  #v1 label { display: block; font-size: 14px; font-weight: 600; color: var(--muted); }
+  #v1 .row { display: flex; align-items: flex-end; gap: 16px; border-bottom: 2px solid var(--line-2); transition: border-color .15s; }
+  #v1 .row:focus-within { border-color: var(--ink); }
+  #v1 input { flex: 1; min-width: 0; height: 60px; border: 0; background: transparent; outline: none; font-size: clamp(19px, 2vw, 24px); font-weight: 600; letter-spacing: -.02em; caret-color: var(--vi); }
+  #v1 input::placeholder { color: #b5c4c1; }
+  #v1 .submit { margin-bottom: 10px; height: 44px; padding: 0 20px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; transition: background .15s; }
+  #v1 .submit.code { background: var(--vi); color: var(--ink); }
+  #v1 .hint { margin-top: 14px; font-size: 14px; color: var(--muted); }
+  #v1 .bottom { padding-bottom: 24px; }
+  #v1 .live { max-width: 720px; margin: 0 auto; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; padding: 12px 12px 12px 18px; border-radius: 16px; border: 1px solid #bfe6d1; background: #f6fcf9; }
+  #v1 .live p { flex: 1 1 200px; font-size: 15px; }
+  #v1 .live .st { color: var(--muted); }
+  #v1 .live .st b { color: var(--ok); font-weight: 600; }
+  #v1 .langs { display: flex; justify-content: center; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+  #v1 .langs .chip { background: #f2f5f4; color: var(--ink); }
+
+  /* ======================================================================
+     V2 · Chia đôi – lời mời bên trái, bản xem trước cuộc họp bên phải
+     ====================================================================== */
+  #v2 { background: #fff radial-gradient(#e6edeb 1px, transparent 1px) 0 0 / 22px 22px; }
+  #v2 header { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; background: rgba(255,255,255,.85); backdrop-filter: blur(6px); border-bottom: 1px solid var(--line); }
+  #v2 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr); gap: clamp(32px, 5vw, 80px); align-items: center; padding-top: 40px; padding-bottom: 40px; }
+  #v2 .eyebrow { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px 6px 8px; border-radius: 999px; background: #fff; border: 1px solid var(--line); font-size: 13px; font-weight: 600; color: var(--ink-soft); box-shadow: 0 1px 2px rgba(14,42,47,.04); }
+  #v2 .eyebrow .new { padding: 2px 8px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 11.5px; }
+  #v2 h1 { margin-top: 20px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.06; font-weight: 800; letter-spacing: -.035em; }
+  #v2 h1 .hl { background: linear-gradient(90deg, #e39a1c, #f0604f 45%, #4f7ee8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  #v2 .lead { margin-top: 16px; max-width: 46ch; font-size: 17px; line-height: 1.6; color: var(--muted); }
+  #v2 form { margin-top: 32px; max-width: 560px; }
+  #v2 .field { display: flex; align-items: center; gap: 8px; padding: 6px 6px 6px 16px; border-radius: 16px; background: #fff; border: 1.5px solid var(--line-2); box-shadow: 0 6px 24px rgba(14,42,47,.06); transition: border-color .15s, box-shadow .15s; }
+  #v2 .field:focus-within { border-color: var(--ink); box-shadow: 0 6px 24px rgba(14,42,47,.1), 0 0 0 4px rgba(242,181,68,.25); }
+  #v2 .field > svg { color: var(--faint); flex-shrink: 0; }
+  #v2 input { flex: 1; min-width: 0; height: 48px; border: 0; outline: none; background: transparent; font-size: 17px; font-weight: 600; }
+  #v2 input::placeholder { color: #b5c4c1; font-weight: 500; }
+  #v2 .submit { height: 48px; padding: 0 20px; border-radius: 12px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
+  #v2 .submit.code { background: var(--vi); color: var(--ink); }
+  #v2 .hint { margin-top: 12px; font-size: 14px; color: var(--muted); padding-left: 4px; }
+  #v2 .facts { margin-top: 28px; display: flex; gap: 24px; flex-wrap: wrap; font-size: 14px; font-weight: 600; color: var(--ink-soft); }
+  #v2 .facts span { display: inline-flex; align-items: center; gap: 8px; }
+  #v2 .facts svg { color: var(--ok); }
+  #v2 .live { margin-top: 28px; max-width: 560px; display: flex; align-items: center; gap: 12px; padding: 10px 10px 10px 16px; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 10px rgba(14,42,47,.04); }
+  #v2 .live p { flex: 1; font-size: 14.5px; min-width: 0; }
+  #v2 .live p small { display: block; color: var(--muted); font-size: 13px; }
+  #v2 .preview { position: relative; border-radius: 24px; background: #fff; border: 1px solid var(--line); box-shadow: 0 30px 60px -20px rgba(14,42,47,.18), 0 2px 6px rgba(14,42,47,.04); padding: 14px; }
+  #v2 .pv-top { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; font-size: 13px; font-weight: 600; color: var(--muted); }
+  #v2 .pv-top .rec { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; color: var(--ok); }
+  #v2 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #v2 .tile { position: relative; aspect-ratio: 4 / 3; border-radius: 16px; overflow: hidden; display: grid; place-items: center; }
+  #v2 .tile .avatar { width: 64px; height: 64px; font-size: 22px; box-shadow: 0 8px 20px rgba(0,0,0,.12); }
+  #v2 .t1 { background: linear-gradient(160deg, #fff4df, #ffe7d6); }
+  #v2 .t2 { background: linear-gradient(160deg, #e8f0ff, #efe9ff); }
+  #v2 .tile .name { position: absolute; left: 10px; bottom: 10px; padding: 4px 9px; border-radius: 8px; background: rgba(255,255,255,.85); font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; gap: 6px; }
+  #v2 .speaking { box-shadow: inset 0 0 0 3px var(--vi); }
+  #v2 .subs { margin-top: 12px; display: flex; flex-direction: column; gap: 8px; }
+  #v2 .sub { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border-radius: 12px; background: #f7f9f8; font-size: 14px; line-height: 1.45; min-height: 42px; }
+  #v2 .sub .tag { flex-shrink: 0; margin-top: 1px; padding: 2px 7px; border-radius: 6px; font-size: 11px; font-weight: 800; letter-spacing: .02em; }
+  #v2 .sub.typing [data-type]::after { content: ''; display: inline-block; width: 2px; height: 1em; margin-left: 2px; vertical-align: -2px; background: var(--ink); animation: blink 1s steps(1) infinite; }
+  @keyframes blink { 50% { opacity: 0; } }
+  #v2 .float { position: absolute; display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-radius: 14px; background: #fff; border: 1px solid var(--line); box-shadow: 0 12px 30px -8px rgba(14,42,47,.18); font-size: 13px; font-weight: 600; }
+  #v2 .f1 { top: -18px; right: 24px; }
+  #v2 .preview { margin-bottom: 24px; }
+  #v2 .f2 { bottom: -22px; left: 24px; }
+  #v2 .wave { display: flex; align-items: center; gap: 3px; height: 16px; }
+  #v2 .wave i { width: 3px; height: 30%; border-radius: 2px; background: var(--vi); animation: wave 1s ease-in-out infinite; }
+  #v2 .wave i:nth-child(2) { animation-delay: .15s; } #v2 .wave i:nth-child(3) { animation-delay: .3s; } #v2 .wave i:nth-child(4) { animation-delay: .45s; }
+  @keyframes wave { 50% { height: 100%; } }
+
+  /* ======================================================================
+     V3 · Báo giấy – chữ lớn căn trái, đường kẻ mảnh, số liệu như tạp chí
+     ====================================================================== */
+  #v3 { background: #fbfaf6; }
+  #v3 .stripe { display: grid; grid-template-columns: repeat(4, 1fr); height: 4px; }
+  #v3 header { display: flex; justify-content: space-between; align-items: center; padding-top: 20px; padding-bottom: 20px; }
+  #v3 .date { font-size: 13px; font-weight: 600; color: var(--faint); letter-spacing: .04em; text-transform: uppercase; }
+  #v3 main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: clamp(32px, 5vw, 72px); padding-top: clamp(24px, 6vh, 64px); padding-bottom: 40px; border-top: 1px solid #e7e4d9; }
+  #v3 .kicker { font-size: 13px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--zh-text); }
+  #v3 h1 { margin-top: 18px; font-size: clamp(44px, 6.6vw, 96px); line-height: .98; font-weight: 800; letter-spacing: -.045em; max-width: 12ch; }
+  #v3 h1 em { font-style: normal; color: #b3aea0; }
+  #v3 form { margin-top: clamp(36px, 6vh, 56px); max-width: 720px; }
+  #v3 label { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+  #v3 label span { font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--faint); }
+  #v3 .row { margin-top: 10px; display: flex; align-items: center; border-top: 2px solid var(--ink); border-bottom: 1px solid #d9d5c8; }
+  #v3 input { flex: 1; min-width: 0; height: 76px; border: 0; outline: none; background: transparent; font-size: clamp(22px, 2.4vw, 30px); font-weight: 600; letter-spacing: -.02em; caret-color: var(--zh); }
+  #v3 input::placeholder { color: #c4bfb1; }
+  #v3 .submit { height: 52px; padding: 0 8px 0 22px; border-radius: 999px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; gap: 14px; white-space: nowrap; }
+  #v3 .submit .arr { width: 36px; height: 36px; border-radius: 50%; background: rgba(255,255,255,.14); display: grid; place-items: center; }
+  #v3 .submit.code { background: var(--vi); color: var(--ink); }
+  #v3 .submit.code .arr { background: rgba(14,42,47,.1); }
+  #v3 .hint { margin-top: 12px; font-size: 14px; color: var(--muted); }
+  #v3 aside { display: flex; flex-direction: column; border-left: 1px solid #e7e4d9; padding-left: clamp(24px, 3vw, 40px); }
+  #v3 .stat { padding: 18px 0; border-bottom: 1px solid #e7e4d9; }
+  #v3 .stat .n { font-size: 44px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  #v3 .stat .l { margin-top: 6px; font-size: 14px; color: var(--muted); }
+  #v3 .sect { margin-top: 22px; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: var(--faint); }
+  #v3 .lang-list { margin-top: 10px; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #v3 .lang-list span { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
+  #v3 .lang-list .dot { width: 10px; height: 10px; border-radius: 3px; }
+  #v3 .live { padding: 14px; border-radius: 14px; background: #fff; border: 1px solid #e7e4d9; }
+  #v3 .live .top { display: flex; align-items: center; gap: 10px; font-size: 12.5px; font-weight: 700; color: var(--ok); text-transform: uppercase; letter-spacing: .06em; }
+  #v3 .live h3 { margin-top: 8px; font-size: 17px; font-weight: 700; letter-spacing: -.01em; }
+  #v3 .live .meta { margin-top: 2px; font-size: 13px; color: var(--muted); }
+  #v3 .live .acts { margin-top: 12px; display: flex; gap: 8px; }
+  #v3 .live .btn-ok { flex: 1; justify-content: center; }
+  #v3 footer.site { border-top-color: #e7e4d9; }
+
+  /* ======================================================================
+     V4 · Bento – nền xám rất nhạt, các thẻ trắng, mỗi việc một ô
+     ====================================================================== */
+  #v4 { background: #f3f6f5; }
+  #v4 header { display: flex; justify-content: space-between; align-items: center; padding-top: 18px; padding-bottom: 18px; }
+  #v4 main { flex: 1; padding-top: 8px; padding-bottom: 32px; }
+  #v4 .hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; margin-bottom: 20px; }
+  #v4 .hello h1 { font-size: clamp(26px, 3vw, 38px); font-weight: 800; letter-spacing: -.03em; line-height: 1.15; }
+  #v4 .hello p { margin-top: 6px; font-size: 15px; color: var(--muted); }
+  #v4 .clock { font-size: 14px; font-weight: 600; color: var(--muted); display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; background: #fff; border-radius: 999px; border: 1px solid var(--line); }
+  #v4 .grid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 16px; }
+  #v4 .card { background: #fff; border-radius: 22px; border: 1px solid #e6ecea; box-shadow: 0 1px 2px rgba(14,42,47,.03), 0 8px 24px -12px rgba(14,42,47,.08); padding: 24px; }
+  #v4 .c-main { grid-column: span 8; display: flex; flex-direction: column; justify-content: space-between; min-height: 280px; background: #fff linear-gradient(120deg, rgba(242,181,68,.10), rgba(255,122,107,.06) 40%, rgba(138,180,255,.10) 80%); }
+  #v4 .c-live { grid-column: span 4; display: flex; flex-direction: column; }
+  #v4 .c-ai { grid-column: span 5; }
+  #v4 .c-stat { grid-column: span 3; display: flex; flex-direction: column; }
+  #v4 .c-recent { grid-column: span 4; display: flex; flex-direction: column; }
+  #v4 .ct { display: flex; align-items: center; gap: 10px; font-size: 14px; font-weight: 700; color: var(--ink-soft); }
+  #v4 .ct .ic { width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center; }
+  #v4 .c-main h2 { margin-top: 18px; font-size: clamp(24px, 2.4vw, 32px); font-weight: 800; letter-spacing: -.03em; line-height: 1.15; max-width: 20ch; }
+  #v4 form { margin-top: 24px; }
+  #v4 .field { display: flex; gap: 10px; flex-wrap: wrap; }
+  #v4 input { flex: 1 1 260px; min-width: 0; height: 54px; padding: 0 18px; border-radius: 14px; border: 1.5px solid var(--line-2); background: #fff; outline: none; font-size: 16.5px; font-weight: 600; transition: border-color .15s, box-shadow .15s; }
+  #v4 input:focus { border-color: var(--ink); box-shadow: 0 0 0 4px rgba(242,181,68,.22); }
+  #v4 input::placeholder { color: #b5c4c1; font-weight: 500; }
+  #v4 .submit { height: 54px; padding: 0 22px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; gap: 8px; white-space: nowrap; }
+  #v4 .submit.code { background: var(--vi); color: var(--ink); }
+  #v4 .hint { margin-top: 10px; font-size: 13.5px; color: var(--muted); }
+  #v4 .room { display: flex; align-items: center; gap: 12px; padding: 12px; margin-top: 14px; border-radius: 14px; background: var(--ok-soft); }
+  #v4 .room p { flex: 1; min-width: 0; font-size: 14.5px; font-weight: 700; }
+  #v4 .room p small { display: block; font-size: 12.5px; font-weight: 500; color: var(--muted); }
+  #v4 .c-live .acts { display: flex; gap: 8px; margin-top: 14px; }
+  #v4 .c-live .acts .btn-ok { flex: 1; justify-content: center; }
+  #v4 .c-live .acts .icon-btn { background: #fff; }
+  #v4 .empty { margin-top: 14px; flex: 1; display: grid; place-items: center; text-align: center; padding: 18px; border-radius: 14px; border: 1.5px dashed var(--line-2); font-size: 14px; color: var(--muted); }
+  #v4 .flow { margin-top: 18px; display: flex; flex-direction: column; gap: 8px; }
+  #v4 .flow div { display: flex; align-items: center; gap: 10px; font-size: 14.5px; padding: 9px 12px; border-radius: 12px; background: #f7f9f8; }
+  #v4 .flow .chip { min-width: 34px; justify-content: center; font-size: 11px; padding: 3px 6px; }
+  #v4 .c-stat .n { font-size: 46px; font-weight: 800; letter-spacing: -.04em; line-height: 1; }
+  #v4 .c-stat .l { margin-top: 6px; font-size: 14px; color: var(--muted); }
+  #v4 .c-stat .split { display: flex; flex-direction: column; gap: 20px; margin-top: 18px; }
+  #v4 .recent { margin-top: 14px; display: flex; flex-direction: column; }
+  #v4 .recent div { display: flex; align-items: center; gap: 12px; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+  #v4 .recent div:last-child { border-bottom: 0; }
+  #v4 .recent b { flex: 1; font-weight: 600; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #v4 .recent span { color: var(--faint); font-size: 13px; }
+  #v4 footer.site { border-top-color: #e1e8e6; }
+
+  @media (max-width: 900px) {
+    #v2 main, #v3 main { grid-template-columns: 1fr; }
+    #v2 .f2 { left: 8px; }
+    #v3 aside { border-left: 0; padding-left: 0; }
+    #v4 .grid > * { grid-column: 1 / -1 !important; }
+  }
+  @media (max-width: 560px) {
+    #v1 .row { flex-wrap: wrap; border-bottom: 0; }
+    #v1 input { flex-basis: 100%; border-bottom: 2px solid var(--line-2); }
+    #v1 .submit { width: 100%; justify-content: center; margin: 4px 0 0; }
+    #v2 .field { flex-wrap: wrap; padding: 6px; }
+    #v2 .field > svg { display: none; }
+    #v2 .submit { width: 100%; justify-content: center; }
+    #v3 .row { flex-wrap: wrap; }
+    #v3 .date { display: none; }
+    #v3 .submit { width: 100%; justify-content: space-between; margin-bottom: 12px; }
+    .switcher { font-size: 12px; } .switcher button { padding: 7px 9px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+
+<!-- Icon dùng lại -->
+<svg width="0" height="0" style="position:absolute">
+  <symbol id="i-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-login" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2M15 7h2a5 5 0 1 1 0 10h-2M8 12h8"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-video" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m16 13 5.2 3.5a.5.5 0 0 0 .8-.4V7.9a.5.5 0 0 0-.8-.4L16 11"/><rect x="2" y="6" width="14" height="12" rx="2"/></symbol>
+  <symbol id="i-lang" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m5 8 6 6M4 14l6-6 2-3M2 5h12M7 2h1M22 22l-5-10-5 10M14 18h6"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5l7 7-7 7"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5M12 7v5l4 2"/></symbol>
+  <symbol id="i-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/></symbol>
+</svg>
+
+<!-- ====================== V1 · TINH GIẢN ====================== -->
+<section class="version active" id="v1">
+  <header class="pad">
+    <span class="brand"><span class="brand-mark"></span>Go Meet</span>
+    <div class="user only-user"><span class="avatar av-a">LK</span><span>Lê Khánh</span><button class="btn-ghost">Đăng xuất</button></div>
+    <div class="guest-actions only-guest"><a class="btn-ghost" href="#">Đăng nhập</a><a class="btn-dark" href="#">Tạo tài khoản</a></div>
+  </header>
+  <main class="pad">
+    <div class="wrap">
+      <div class="ticker"><span class="ic"><svg width="16" height="16"><use href="#i-users"/></svg></span><span data-ticker>Tối đa 1.000 người mỗi phòng</span></div>
+      <h1><span class="only-user">Chào Lê Khánh, bắt đầu cuộc họp nào!</span><span class="only-guest">Bắt đầu cuộc họp nào!</span></h1>
+      <form data-cmd novalidate>
+        <label for="v1-cmd">Tên cuộc họp, hoặc dán mã phòng để vào</label>
+        <div class="row">
+          <input id="v1-cmd" placeholder="Họp tuần với đối tác" autocomplete="off" />
+          <button class="submit" type="submit"><svg width="18" height="18"><use href="#i-plus"/></svg><span>Tạo cuộc họp</span></button>
+        </div>
+        <p class="hint">Mã phòng có dạng <b>hpq-tqzm-rbx</b>. Dán cả đường link cũng được.</p>
+      </form>
+    </div>
+  </main>
+  <div class="bottom pad">
+    <div class="live only-user">
+      <span class="live-dot"></span>
+      <p><b>Họp tuần với đối tác Thượng Hải</b> <span class="st"><b>đang diễn ra</b>, bắt đầu 09:30</span></p>
+      <span class="avatar av-b" style="width:28px;height:28px;font-size:11px">MT</span>
+      <button class="icon-btn" data-copy title="Sao chép liên kết"><svg width="17" height="17"><use href="#i-link"/></svg></button>
+      <a class="btn-ok" href="#">Vào lại phòng</a>
+    </div>
+    <div class="langs only-guest">AI phiên dịch trực tiếp giữa
+      <span class="chip"><i class="dot" style="background:var(--vi)"></i>Việt</span>
+      <span class="chip zh"><i class="dot" style="background:var(--zh)"></i>中文</span>
+      <span class="chip"><i class="dot" style="background:var(--en)"></i>English</span>
+      <span class="chip zh"><i class="dot" style="background:var(--ja)"></i>日本語</span>
+    </div>
+  </div>
+  <footer class="site pad"><p>© 2026 Go Meet</p><nav><a href="#">Điều khoản sử dụng</a><a href="#">Quyền riêng tư</a><a href="#">Bảo mật</a><a href="#">Liên hệ</a></nav></footer>
+</section>
+
+<!-- ====================== V2 · CHIA ĐÔI ====================== -->
+<section class="version" id="v2">
+  <header class="pad">
+    <span class="brand"><span class="brand-mark"></span>Go Meet</span>
+    <div class="user only-user"><span class="avatar av-a">LK</span><span>Lê Khánh</span><button class="btn-ghost">Đăng xuất</button></div>
+    <div class="guest-actions only-guest"><a class="btn-ghost" href="#">Đăng nhập</a><a class="btn-dark" href="#">Tạo tài khoản</a></div>
+  </header>
+  <main class="pad">
+    <div>
+      <span class="eyebrow"><span class="new">AI</span>Phiên dịch trực tiếp Việt · <span class="zh">中文</span> · English · <span class="zh">日本語</span></span>
+      <h1><span class="only-user">Chào Lê Khánh,<br /></span>họp với bất kỳ ai, <span class="hl">bằng tiếng của bạn.</span></h1>
+      <p class="lead">Mỗi người nói ngôn ngữ của mình, Go Meet dịch phụ đề và giọng nói ngay trong cuộc họp.</p>
+      <form data-cmd novalidate>
+        <div class="field">
+          <svg width="20" height="20"><use href="#i-video"/></svg>
+          <input placeholder="Tên cuộc họp, hoặc dán mã phòng" autocomplete="off" aria-label="Tên cuộc họp, hoặc dán mã phòng để vào" />
+          <button class="submit" type="submit"><svg width="18" height="18"><use href="#i-plus"/></svg><span>Tạo cuộc họp</span></button>
+        </div>
+        <p class="hint">Mã phòng có dạng <b>hpq-tqzm-rbx</b>. Dán cả đường link cũng được.</p>
+      </form>
+      <div class="facts only-guest">
+        <span><svg width="18" height="18"><use href="#i-check"/></svg>Tối đa 1.000 người mỗi phòng</span>
+        <span><svg width="18" height="18"><use href="#i-check"/></svg>Không giới hạn thời gian</span>
+      </div>
+      <div class="live only-user">
+        <span class="live-dot"></span>
+        <p><b>Họp tuần với đối tác Thượng Hải</b><small>Đang diễn ra · bắt đầu 09:30</small></p>
+        <button class="icon-btn" data-copy title="Sao chép liên kết"><svg width="17" height="17"><use href="#i-link"/></svg></button>
+        <a class="btn-ok" href="#">Vào lại</a>
+      </div>
+    </div>
+    <div class="preview" aria-hidden="true">
+      <div class="pv-top"><span class="dot" style="background:var(--zh)"></span><span class="dot" style="background:var(--vi)"></span><span class="dot" style="background:var(--ok)"></span>&nbsp; hpq-tqzm-rbx <span class="rec"><span class="live-dot"></span>3 người · 12:04</span></div>
+      <div class="tiles">
+        <div class="tile t1 speaking"><span class="avatar av-a">LK</span><span class="name"><span class="wave"><i></i><i></i><i></i><i></i></span>Khánh · Việt</span></div>
+        <div class="tile t2"><span class="avatar av-b">MT</span><span class="name">Mei Tan · <span class="zh">中文</span></span></div>
+      </div>
+      <div class="subs">
+        <div class="sub"><span class="tag" style="background:#fff3dc;color:var(--vi-text)">VI</span><span>Bản thiết kế mới sẽ gửi anh chị vào thứ Sáu.</span></div>
+        <div class="sub zh"><span class="tag" style="background:#ffe9e6;color:var(--zh-text)">中</span><span>新的设计稿将在周五发给你们。</span></div>
+        <div class="sub typing"><span class="tag" style="background:#e9f0ff;color:var(--en-text)">EN</span><span data-type>The new design will be sent to you on Friday.</span></div>
+      </div>
+      <div class="float f1"><svg width="18" height="18" style="color:var(--ja-text)"><use href="#i-lang"/></svg>Đang dịch sang 3 ngôn ngữ</div>
+      <div class="float f2"><span class="avatar av-c" style="width:26px;height:26px;font-size:10px">YS</span><span>Yuki <span class="zh" style="color:var(--muted)">日本語</span> vừa vào phòng</span></div>
+    </div>
+  </main>
+  <footer class="site pad" style="background:#fff"><p>© 2026 Go Meet</p><nav><a href="#">Điều khoản sử dụng</a><a href="#">Quyền riêng tư</a><a href="#">Bảo mật</a><a href="#">Liên hệ</a></nav></footer>
+</section>
+
+<!-- ====================== V3 · BÁO GIẤY ====================== -->
+<section class="version" id="v3">
+  <div class="stripe"><i style="background:var(--vi)"></i><i style="background:var(--zh)"></i><i style="background:var(--en)"></i><i style="background:var(--ja)"></i></div>
+  <header class="pad">
+    <span class="brand"><span class="brand-mark"></span>Go Meet</span>
+    <span class="date">Thứ Sáu · 27.11.2026</span>
+    <div class="user only-user"><span class="avatar av-a">LK</span><span>Lê Khánh</span><button class="btn-ghost">Đăng xuất</button></div>
+    <div class="guest-actions only-guest"><a class="btn-ghost" href="#">Đăng nhập</a><a class="btn-dark" href="#">Tạo tài khoản</a></div>
+  </header>
+  <main class="pad">
+    <div>
+      <p class="kicker"><span class="only-user">Chào Lê Khánh — </span>Cuộc họp tiếp theo</p>
+      <h1>Bắt đầu cuộc họp <em>nào.</em></h1>
+      <form data-cmd novalidate>
+        <label for="v3-cmd">Tên cuộc họp <span>hoặc dán mã phòng để vào</span></label>
+        <div class="row">
+          <input id="v3-cmd" placeholder="Họp tuần với đối tác" autocomplete="off" />
+          <button class="submit" type="submit"><span>Tạo cuộc họp</span><span class="arr"><svg width="18" height="18"><use href="#i-arrow"/></svg></span></button>
+        </div>
+        <p class="hint">Mã phòng có dạng <b>hpq-tqzm-rbx</b>. Dán cả đường link cũng được.</p>
+      </form>
+    </div>
+    <aside>
+      <div class="live only-user">
+        <div class="top"><span class="live-dot"></span>Đang diễn ra</div>
+        <h3>Họp tuần với đối tác Thượng Hải</h3>
+        <p class="meta">Mei Tan chủ trì · bắt đầu 09:30</p>
+        <div class="acts"><button class="icon-btn" data-copy title="Sao chép liên kết"><svg width="17" height="17"><use href="#i-link"/></svg></button><a class="btn-ok" href="#">Vào lại phòng</a></div>
+      </div>
+      <div class="stat"><div class="n">1.000</div><div class="l">người tối đa trong một phòng</div></div>
+      <div class="stat"><div class="n">∞</div><div class="l">không giới hạn thời gian cuộc họp</div></div>
+      <p class="sect">AI phiên dịch trực tiếp</p>
+      <div class="lang-list">
+        <span><i class="dot" style="background:var(--vi)"></i>Tiếng Việt</span>
+        <span class="zh"><i class="dot" style="background:var(--zh)"></i>中文</span>
+        <span><i class="dot" style="background:var(--en)"></i>English</span>
+        <span class="zh"><i class="dot" style="background:var(--ja)"></i>日本語</span>
+      </div>
+    </aside>
+  </main>
+  <footer class="site pad"><p>© 2026 Go Meet</p><nav><a href="#">Điều khoản sử dụng</a><a href="#">Quyền riêng tư</a><a href="#">Bảo mật</a><a href="#">Liên hệ</a></nav></footer>
+</section>
+
+<!-- ====================== V4 · BENTO ====================== -->
+<section class="version" id="v4">
+  <header class="pad">
+    <span class="brand"><span class="brand-mark"></span>Go Meet</span>
+    <div class="user only-user"><span class="avatar av-a">LK</span><span>Lê Khánh</span><button class="btn-ghost">Đăng xuất</button></div>
+    <div class="guest-actions only-guest"><a class="btn-ghost" href="#">Đăng nhập</a><a class="btn-dark" href="#">Tạo tài khoản</a></div>
+  </header>
+  <main class="pad">
+    <div class="hello">
+      <div>
+        <h1><span class="only-user">Chào buổi sáng, Lê Khánh 👋</span><span class="only-guest">Họp trực tuyến, phiên dịch tức thì</span></h1>
+        <p><span class="only-user">Bạn có 1 cuộc họp đang diễn ra.</span><span class="only-guest">Tạo phòng trong vài giây, không cần cài đặt.</span></p>
+      </div>
+      <span class="clock"><svg width="16" height="16"><use href="#i-clock"/></svg><span data-clock>09:42</span> · Thứ Sáu, 27/11</span>
+    </div>
+    <div class="grid">
+      <div class="card c-main">
+        <div>
+          <div class="ct"><span class="ic" style="background:var(--ink);color:#fff"><svg width="17" height="17"><use href="#i-video"/></svg></span>Cuộc họp mới</div>
+          <h2>Đặt tên cuộc họp, hoặc dán mã phòng để vào.</h2>
+        </div>
+        <form data-cmd novalidate>
+          <div class="field">
+            <input placeholder="Họp tuần với đối tác" autocomplete="off" aria-label="Tên cuộc họp, hoặc mã phòng" />
+            <button class="submit" type="submit"><svg width="18" height="18"><use href="#i-plus"/></svg><span>Tạo cuộc họp</span></button>
+          </div>
+          <p class="hint">Mã phòng có dạng <b>hpq-tqzm-rbx</b>. Dán cả đường link cũng được.</p>
+        </form>
+      </div>
+
+      <div class="card c-live">
+        <div class="ct"><span class="ic" style="background:var(--ok-soft);color:var(--ok)"><span class="live-dot"></span></span>Đang diễn ra</div>
+        <div class="only-user">
+          <div class="room"><span class="avatar av-b">MT</span><p>Họp tuần với đối tác Thượng Hải<small>Bắt đầu 09:30 · 3 người</small></p></div>
+          <div class="acts"><button class="icon-btn" data-copy title="Sao chép liên kết"><svg width="17" height="17"><use href="#i-link"/></svg></button><a class="btn-ok" href="#">Vào lại phòng</a></div>
+        </div>
+        <div class="empty only-guest">Đăng nhập để thấy các cuộc họp<br />bạn đang tham gia.</div>
+      </div>
+
+      <div class="card c-ai">
+        <div class="ct"><span class="ic" style="background:#f1ecff;color:var(--ja-text)"><svg width="17" height="17"><use href="#i-sparkle"/></svg></span>AI phiên dịch trực tiếp</div>
+        <div class="flow">
+          <div><span class="chip" style="background:#fff3dc;color:var(--vi-text)">VI</span>Mình chốt lịch giao hàng nhé.</div>
+          <div class="zh"><span class="chip" style="background:#ffe9e6;color:var(--zh-text)">中</span>我们确定一下交货时间吧。</div>
+          <div><span class="chip" style="background:#e9f0ff;color:var(--en-text)">EN</span>Let's confirm the delivery schedule.</div>
+          <div class="zh"><span class="chip" style="background:#f1ecff;color:var(--ja-text)">日</span>納品スケジュールを確定しましょう。</div>
+        </div>
+      </div>
+
+      <div class="card c-stat">
+        <div class="ct"><span class="ic" style="background:#eef3ff;color:var(--en-text)"><svg width="17" height="17"><use href="#i-users"/></svg></span>Quy mô</div>
+        <div class="split">
+          <div><div class="n">1.000</div><div class="l">người mỗi phòng</div></div>
+          <div><div class="n">∞</div><div class="l">không giới hạn thời gian</div></div>
+        </div>
+      </div>
+
+      <div class="card c-recent">
+        <div class="ct"><span class="ic" style="background:#fff3dc;color:var(--vi-text)"><svg width="17" height="17"><use href="#i-history"/></svg></span>Gần đây</div>
+        <div class="recent only-user">
+          <div><span class="dot" style="background:var(--ok)"></span><b>Họp tuần với đối tác Thượng Hải</b><span>Hôm nay</span></div>
+          <div><span class="dot" style="background:var(--line-2)"></span><b>Review thiết kế v1.1.8</b><span>Hôm qua</span></div>
+          <div><span class="dot" style="background:var(--line-2)"></span><b>Phỏng vấn ứng viên Tokyo</b><span>25/11</span></div>
+          <div><span class="dot" style="background:var(--line-2)"></span><b>Đồng bộ đội sản phẩm</b><span>24/11</span></div>
+        </div>
+        <div class="empty only-guest">Lịch sử cuộc họp của bạn<br />sẽ hiện ở đây.</div>
+      </div>
+    </div>
+  </main>
+  <footer class="site pad"><p>© 2026 Go Meet</p><nav><a href="#">Điều khoản sử dụng</a><a href="#">Quyền riêng tư</a><a href="#">Bảo mật</a><a href="#">Liên hệ</a></nav></footer>
+</section>
+
+<!-- Thanh chọn phiên bản -->
+<nav class="switcher" aria-label="Chọn phiên bản mockup">
+  <button data-v="v1" aria-pressed="true">1 · Tinh giản</button>
+  <button data-v="v2" aria-pressed="false">2 · Chia đôi</button>
+  <button data-v="v3" aria-pressed="false">3 · Báo giấy</button>
+  <button data-v="v4" aria-pressed="false">4 · Bento</button>
+  <span class="sep"></span>
+  <button data-guest aria-pressed="false">Xem như khách</button>
+</nav>
+
+<script>
+  const show = (id) => {
+    document.querySelectorAll('.version').forEach((s) => s.classList.toggle('active', s.id === id));
+    document.querySelectorAll('.switcher [data-v]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === id)));
+    history.replaceState(null, '', '#' + id);
+    window.scrollTo(0, 0);
+  };
+  document.querySelectorAll('.switcher [data-v]').forEach((b) => b.addEventListener('click', () => show(b.dataset.v)));
+  const fromHash = () => { if (/^#v[1-4]$/.test(location.hash)) show(location.hash.slice(1)); };
+  fromHash();
+  addEventListener('hashchange', fromHash);
+
+  const guestBtn = document.querySelector('[data-guest]');
+  guestBtn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('guest');
+    guestBtn.setAttribute('aria-pressed', String(on));
+  });
+
+  // Một ô cho hai việc: nhận ra mã phòng thì đổi nút thành "Vào phòng"
+  const CODE = /^[a-z]{3}-[a-z]{4}-[a-z]{3}$/;
+  const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  document.querySelectorAll('form[data-cmd]').forEach((form) => {
+    const input = form.querySelector('input');
+    const btn = form.querySelector('.submit');
+    const label = btn.querySelector('span');
+    const icon = btn.querySelector('svg use');
+    const hint = form.querySelector('.hint');
+    const defHint = hint.innerHTML;
+    const isArrow = icon && icon.getAttribute('href') === '#i-arrow';
+    input.addEventListener('input', () => {
+      const raw = input.value.trim();
+      const last = (raw.split('/').pop() || '').toLowerCase();
+      const code = CODE.test(last) ? last : null;
+      btn.classList.toggle('code', !!code);
+      label.textContent = code ? 'Vào phòng' : 'Tạo cuộc họp';
+      if (icon && !isArrow) icon.setAttribute('href', code ? '#i-login' : '#i-plus');
+      hint.classList.remove('err');
+      hint.innerHTML = code ? `Sẽ vào phòng <b>${code}</b>.` : raw ? `Sẽ tạo cuộc họp <b>${esc(raw)}</b> và mở phòng cho bạn.` : defHint;
+    });
+    form.addEventListener('submit', (e) => {
+      e.preventDefault();
+      if (!input.value.trim()) { hint.classList.add('err'); hint.textContent = 'Nhập tên cuộc họp'; input.focus(); }
+    });
+  });
+
+  document.querySelectorAll('[data-copy]').forEach((b) => b.addEventListener('click', () => {
+    b.classList.add('done'); b.querySelector('use').setAttribute('href', '#i-check');
+    setTimeout(() => { b.classList.remove('done'); b.querySelector('use').setAttribute('href', '#i-link'); }, 2000);
+  }));
+
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // V1: gõ từng chữ các thông tin
+  const FACTS = [
+    { t: 'Tối đa 1.000 người mỗi phòng', c: 'var(--en-text)', bg: '#eef3ff', i: '#i-users' },
+    { t: 'Không giới hạn thời gian cuộc họp', c: 'var(--ok)', bg: 'var(--ok-soft)', i: '#i-clock' },
+  ];
+  const tk = document.querySelector('#v1 .ticker');
+  const tkText = tk.querySelector('[data-ticker]');
+  let fi = 0;
+  const runFact = () => {
+    const f = FACTS[fi];
+    tk.style.color = f.c; tk.querySelector('.ic').style.background = f.bg; tk.querySelector('use').setAttribute('href', f.i);
+    if (reduce) tkText.textContent = f.t;
+    else { const ch = [...f.t]; let n = 0; tkText.textContent = ''; const iv = setInterval(() => { tkText.textContent = ch.slice(0, ++n).join(''); if (n >= ch.length) clearInterval(iv); }, 45); }
+    fi = (fi + 1) % FACTS.length;
+  };
+  runFact(); setInterval(runFact, 4400);
+
+  // V2: phụ đề tiếng Anh gõ dần
+  const sub = document.querySelector('#v2 [data-type]');
+  if (sub && !reduce) {
+    const full = sub.textContent; let n = 0;
+    setInterval(() => { n = n > full.length + 20 ? 0 : n + 1; sub.textContent = full.slice(0, n); }, 70);
+  }
+
+  // V4: đồng hồ
+  const clock = document.querySelector('[data-clock]');
+  const tick = () => { clock.textContent = new Date().toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); };
+  tick(); setInterval(tick, 30000);
+</script>
+</body>
+</html>

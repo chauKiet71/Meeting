@@ -21,11 +21,73 @@ export const DEFAULT_PERMISSIONS: RoomPermissions = {
 export const isPrivileged = (role: MemberRole | undefined): boolean =>
   role === 'HOST' || role === 'CO_HOST';
 
+/** Quyền toàn hệ thống. ADMIN vào được trang quản trị /admin */
+export type UserRole = 'USER' | 'ADMIN';
+
 export interface UserDto {
   id: string;
   email: string;
   displayName: string;
   avatarUrl: string | null;
+  role: UserRole;
+}
+
+// ---------- Trang quản trị (/admin) ----------
+
+export interface AdminStatsDto {
+  users: number;
+  /** Tài khoản tạo trong 7 ngày gần nhất */
+  newUsers7d: number;
+  disabledUsers: number;
+  admins: number;
+  rooms: number;
+  liveRooms: number;
+  /** Phòng đang bật AI phiên dịch */
+  activeTranslations: number;
+  /** Tổng số giây AI phiên dịch mọi tài khoản đã dùng */
+  translationUsedSec: number;
+}
+
+export interface AdminUserDto {
+  id: string;
+  email: string;
+  displayName: string;
+  avatarUrl: string | null;
+  role: UserRole;
+  /** null = đang hoạt động */
+  disabledAt: string | null;
+  hasPassword: boolean;
+  hasGoogle: boolean;
+  /** null = không giới hạn */
+  translationLimitSec: number | null;
+  translationUsedSec: number;
+  hostedRooms: number;
+  createdAt: string;
+}
+
+export interface AdminRoomDto {
+  id: string;
+  code: string;
+  title: string;
+  status: RoomStatus;
+  hostId: string;
+  hostName: string;
+  hostEmail: string;
+  /** Số người đang kết nối (theo LiveKit). null = không hỏi được LiveKit */
+  online: number | null;
+  /** Số người từng vào phòng */
+  members: number;
+  locked: boolean;
+  translationActive: boolean;
+  createdAt: string;
+  startedAt: string | null;
+}
+
+export interface Page<T> {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
 }
 
 export interface RoomDto {

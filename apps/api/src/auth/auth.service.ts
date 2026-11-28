@@ -19,8 +19,10 @@ import bcrypt from 'bcryptjs';
 import { createHash, createHmac, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { AppConfig } from '../config';
 import type { User } from '../generated/prisma/client';
+import { TelegramService } from '../notify/telegram.service';
 import { PrismaService } from '../prisma/prisma.service';
 import type { GoogleProfile } from './google-oauth.service';
+import { ACCOUNT_DISABLED } from './jwt-auth.guard';
 import { MailService } from './mail.service';
 
 const BCRYPT_ROUNDS = 10;
@@ -48,7 +50,13 @@ export const toUserDto = (u: User): UserDto => ({
   email: u.email,
   displayName: u.displayName,
   avatarUrl: u.avatarUrl,
+  role: u.role,
 });
+
+/** Tài khoản bị quản trị viên khoá thì không tạo phiên đăng nhập mới */
+function assertActive(u: User): void {
+  if (u.disabledAt) throw new UnauthorizedException(ACCOUNT_DISABLED);
+}
 
 @Injectable()
 export class AuthService {
@@ -59,6 +67,7 @@ export class AuthService {
     private readonly jwt: JwtService,
     private readonly mail: MailService,
     private readonly config: AppConfig,
+    private readonly telegram: TelegramService,
   ) {}
 
   async register(input: RegisterInput): Promise<{ user: UserDto; token: string }> {
@@ -72,6 +81,7 @@ export class AuthService {
         passwordHash: await bcrypt.hash(input.password, BCRYPT_ROUNDS),
       },
     });
+    this.telegram.notifySignup(user, 'email');
     return { user: toUserDto(user), token: await this.sign(user.id) };
   }
 
@@ -80,6 +90,7 @@ export class AuthService {
     // Tài khoản chỉ dùng Google chưa có mật khẩu: báo chung một lỗi, không lộ cách tài khoản đăng ký
     const ok = user?.passwordHash && (await bcrypt.compare(input.password, user.passwordHash));
     if (!user || !ok) throw new UnauthorizedException('Email hoặc mật khẩu không đúng');
+    assertActive(user);
     return { user: toUserDto(user), token: await this.sign(user.id) };
   }
 
@@ -93,26 +104,32 @@ export class AuthService {
     let user = await this.prisma.user.findUnique({ where: { googleId: profile.sub } });
     if (!user) {
       const byEmail = await this.prisma.user.findUnique({ where: { email: profile.email } });
-      user = byEmail
-        ? await this.prisma.user.update({
-            where: { id: byEmail.id },
-            data: { googleId: profile.sub, avatarUrl: byEmail.avatarUrl ?? profile.picture ?? null },
-          })
-        : await this.prisma.user.create({
-            data: {
-              email: profile.email,
-              googleId: profile.sub,
-              displayName: googleDisplayName(profile),
-              avatarUrl: profile.picture ?? null,
-            },
-          });
+      if (byEmail) {
+        // Chỉ liên kết Google với tài khoản đã có: không tính là đăng ký mới
+        user = await this.prisma.user.update({
+          where: { id: byEmail.id },
+          data: { googleId: profile.sub, avatarUrl: byEmail.avatarUrl ?? profile.picture ?? null },
+        });
+      } else {
+        user = await this.prisma.user.create({
+          data: {
+            email: profile.email,
+            googleId: profile.sub,
+            displayName: googleDisplayName(profile),
+            avatarUrl: profile.picture ?? null,
+          },
+        });
+        this.telegram.notifySignup(user, 'google');
+      }
     }
+    assertActive(user);
     return { user: toUserDto(user), token: await this.sign(user.id) };
   }
 
   async me(userId: string): Promise<UserDto> {
     const user = await this.prisma.user.findUnique({ where: { id: userId } });
     if (!user) throw new UnauthorizedException('Tài khoản không còn tồn tại');
+    assertActive(user);
     return toUserDto(user);
   }
 
@@ -122,7 +139,7 @@ export class AuthService {
    */
   async forgotPassword({ email }: ForgotPasswordInput): Promise<void> {
     const user = await this.prisma.user.findUnique({ where: { email } });
-    if (!user) return;
+    if (!user || user.disabledAt) return;
 
     const last = await this.prisma.passwordReset.findFirst({
       where: { userId: user.id },
@@ -201,6 +218,8 @@ export class AuthService {
       await tx.passwordReset.deleteMany({ where: { userId: reset.userId, id: { not: reset.id } } });
       return tx.user.update({ where: { id: reset.userId }, data: { passwordHash } });
     });
+    // Đặt lại mật khẩu vẫn không mở khoá được tài khoản bị khoá
+    assertActive(user);
     return { user: toUserDto(user), token: await this.sign(user.id) };
   }
 

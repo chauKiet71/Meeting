@@ -112,3 +112,43 @@ export const sendMessageSchema = z.object({
   clientId: z.string().trim().min(1).max(64).optional(),
 });
 export type SendMessageInput = z.infer<typeof sendMessageSchema>;
+
+// ---------- Trang quản trị (/admin) ----------
+
+const page = z.coerce.number().int().min(1).max(10_000).catch(1);
+const search = z.string().trim().max(120).optional().catch(undefined);
+
+/** Query GET /admin/users */
+export const adminListUsersSchema = z.object({
+  q: search,
+  page,
+  status: z.enum(['all', 'active', 'disabled', 'admin']).catch('all'),
+});
+export type AdminListUsersQuery = z.infer<typeof adminListUsersSchema>;
+
+/** Query GET /admin/rooms */
+export const adminListRoomsSchema = z.object({
+  q: search,
+  page,
+  status: z.enum(['all', 'SCHEDULED', 'LIVE', 'ENDED']).catch('all'),
+});
+export type AdminListRoomsQuery = z.infer<typeof adminListRoomsSchema>;
+
+/**
+ * PATCH /admin/users/:id – chỉ gửi trường cần đổi.
+ * translationLimitMin: số phút hạn mức AI phiên dịch, null = không giới hạn.
+ * addTranslationMin: cộng thêm số phút vào hạn mức hiện tại.
+ */
+export const adminUpdateUserSchema = z
+  .object({
+    role: z.enum(['USER', 'ADMIN']).optional(),
+    disabled: z.boolean().optional(),
+    translationLimitMin: z.number().int('Nhập số phút nguyên').min(0).max(1_000_000).nullable().optional(),
+    addTranslationMin: z.number().int('Nhập số phút nguyên').min(1).max(1_000_000).optional(),
+    resetTranslationUsage: z.literal(true).optional(),
+  })
+  .refine((v) => Object.values(v).some((x) => x !== undefined), { message: 'Không có thay đổi nào' })
+  .refine((v) => v.translationLimitMin === undefined || v.addTranslationMin === undefined, {
+    message: 'Chỉ đặt hạn mức hoặc cộng thêm, không làm cả hai',
+  });
+export type AdminUpdateUserInput = z.infer<typeof adminUpdateUserSchema>;

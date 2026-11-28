@@ -48,6 +48,12 @@ export class AppConfig {
       reasoning: this.config.get<string>('DEEPINFRA_LLM_REASONING') ?? 'none',
     };
   }
+  /** Bot Telegram báo có người đăng ký mới. Thiếu một trong hai biến thì tính năng tắt */
+  get telegram(): { botToken: string; chatId: string } | undefined {
+    const botToken = this.config.get<string>('TELEGRAM_BOT_TOKEN');
+    const chatId = this.config.get<string>('TELEGRAM_CHAT_ID');
+    return botToken && chatId ? { botToken, chatId } : undefined;
+  }
   /** Mail server riêng (Netlify, nhánh mail-server). Có cấu hình thì ưu tiên dùng thay cho SMTP */
   get mailServer(): { url: string; key: string } | undefined {
     const url = this.config.get<string>('MAIL_SERVER_URL');

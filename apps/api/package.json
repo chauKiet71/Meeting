@@ -14,7 +14,8 @@
     "db:deploy": "prisma migrate deploy",
     "db:push": "prisma db push",
     "db:studio": "prisma studio",
-    "quota": "node dist/tools/translation-quota.js"
+    "quota": "node dist/tools/translation-quota.js",
+    "admin": "node dist/tools/make-admin.js"
   },
   "dependencies": {
     "@gg-meet/shared": "workspace:*",

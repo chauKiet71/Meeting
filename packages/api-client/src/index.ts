@@ -1,4 +1,9 @@
 import type {
+  AdminRoomDto,
+  AdminStatsDto,
+  AdminUpdateUserInput,
+  AdminUserDto,
+  Page,
   ChatMessageDto,
   CreateRoomInput,
   ForgotPasswordInput,
@@ -66,6 +71,11 @@ export function createApiClient(baseUrl: string) {
     return data as T;
   }
 
+  /** { q: 'a', page: 2 } → "?q=a&page=2" (bỏ giá trị rỗng) */
+  const query = (params: Record<string, string | number | undefined>) => {
+    const entries = Object.entries(params).filter((e): e is [string, string | number] => e[1] !== undefined && e[1] !== '');
+    return entries.length ? `?${new URLSearchParams(entries.map(([k, v]) => [k, String(v)]))}` : '';
+  };
   const room = (code: string) => `/rooms/${encodeURIComponent(code)}`;
   const participant = (code: string, userId: string) => `${room(code)}/participants/${encodeURIComponent(userId)}`;
 
@@ -127,6 +137,17 @@ export function createApiClient(baseUrl: string) {
       list: (code: string) => request<ChatMessageDto[]>(`${room(code)}/messages`),
       send: (code: string, input: SendMessageInput) =>
         request<ChatMessageDto>(`${room(code)}/messages`, { method: 'POST', body: input }),
+    },
+    /** Trang quản trị: chỉ tài khoản role ADMIN gọi được */
+    admin: {
+      stats: () => request<AdminStatsDto>('/admin/stats'),
+      users: (params: { q?: string; page?: number; status?: string } = {}) =>
+        request<Page<AdminUserDto>>(`/admin/users${query(params)}`),
+      updateUser: (userId: string, input: AdminUpdateUserInput) =>
+        request<AdminUserDto>(`/admin/users/${encodeURIComponent(userId)}`, { method: 'PATCH', body: input }),
+      rooms: (params: { q?: string; page?: number; status?: string } = {}) =>
+        request<Page<AdminRoomDto>>(`/admin/rooms${query(params)}`),
+      endRoom: (code: string) => request<{ ended: true }>(`/admin/rooms/${encodeURIComponent(code)}/end`, { method: 'POST' }),
     },
   };
 }

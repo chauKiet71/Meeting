@@ -508,7 +508,11 @@ export class RoomsService implements OnModuleInit, OnModuleDestroy {
   async endMeeting(code: string, userId: string): Promise<{ ended: true }> {
     const room = await this.findByCode(code);
     if (room.hostId !== userId) throw new ForbiddenException('Chỉ chủ phòng mới kết thúc được cuộc họp');
+    return this.terminate(room);
+  }
 
+  /** Kết thúc và xoá cuộc họp, không kiểm tra quyền (dùng cho chủ phòng và trang quản trị) */
+  async terminate(room: Room): Promise<{ ended: true }> {
     // Đánh dấu kết thúc trước để không ai vào lại hay gửi tin trong lúc đang ngắt kết nối
     await this.prisma.room.update({ where: { id: room.id }, data: { status: 'ENDED', endedAt: new Date() } });
     this.lobby.endRoom(room.code);
